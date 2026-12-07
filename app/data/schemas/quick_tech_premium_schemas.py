@@ -16,4 +16,22 @@ class PremiumStatus(BaseModel):
     is_premium: bool
     plan: Literal["monthly", "lifetime"] | None = None
     expires_at: datetime | None = None  # null for lifetime
-    platform: Literal["google", "apple"] | None = None
+    platform: Literal["google", "apple", "admin"] | None = None
+
+
+class PremiumPlanOut(BaseModel):
+    product_id: str
+    kind: Literal["subscription", "lifetime"]
+    billing_period: Literal["monthly", "lifetime"]
+    title: str
+    price_cents: int
+    amount: float
+    currency: str
+    currency_symbol: str
+    formatted_price: str
+
+
+class PremiumPlansResponse(BaseModel):
+    currency: str
+    currency_symbol: str
+    plans: list[PremiumPlanOut]

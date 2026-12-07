@@ -21,6 +21,7 @@ backend/
       auth/   quick_tech_auth_router.py / _service.py
       users/  quick_tech_users_router.py
       sync/   quick_tech_sync_router.py / _service.py
+      admin/  quick_tech_admin_router.py / _service.py / quick_tech_admin_ui.html
   tests/
 ```
 
@@ -30,7 +31,7 @@ backend/
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env            # set JWT_SECRET!
+cp .env.example           # set JWT_SECRET!
 uvicorn app.main:app --reload   # http://127.0.0.1:8000/docs
 pytest -q
 ```
@@ -51,10 +52,22 @@ add `http` and `flutter_secure_storage` to `pubspec.yaml`.
 | DELETE | `/users/me` | Bearer + password | delete account **and all cloud data** |
 | POST/GET | `/sync/records` | Bearer | push / pull `scanned` or `generated` records (wire format = `QrRecord.toJson()`) |
 | DELETE | `/sync/records[/{id}]` | Bearer | delete one / clear a bucket |
+| GET | `/premium/plans` | – | mobile pricing catalog (`product_id`, `amount`, `currency`, formatted price in BDT) |
 | GET | `/premium/status` | Bearer | is the account Premium? (`monthly` / `lifetime`, expiry) |
 | POST | `/premium/verify` | Bearer | send a Google purchaseToken / Apple transaction id; server verifies it with the store |
 | POST | `/premium/restore` | Bearer | re-check stored purchases with the store (renewals, refunds) |
 | GET/PUT | `/sync/settings` | Bearer | optional preferences backup (`isPro` is never accepted) |
+| GET | `/admin` | – | built-in Admin Panel Web UI (sign in with an admin account) |
+| POST | `/admin/login` | – | admin sign-in (returns tokens + user, rejects non-admins with 403) |
+| GET | `/admin/stats` | Admin | dashboard metrics: user counts, subscriptions, total revenue, MRR, QR stats |
+| GET/PATCH | `/admin/pricing` | Admin | view or edit plan pricing, titles, and currency (updates `/premium/plans`) |
+| GET/POST | `/admin/users` | Admin | list/search/filter users or create a user |
+| GET/PATCH/DELETE | `/admin/users/{id}` | Admin | inspect user detail (entitlements, sessions, QR stats), edit, or delete |
+| POST | `/admin/users/{id}/revoke-sessions` | Admin | revoke all refresh tokens and invalidate access tokens |
+| GET/POST | `/admin/entitlements` | Admin | list/filter entitlements with revenue total or manually grant an entitlement |
+| GET/PATCH/DELETE | `/admin/entitlements/{id}` | Admin | view, edit (status, expiry, amount), or delete an entitlement |
+| GET | `/admin/records` | Admin | list/search synced QR records across users |
+| DELETE | `/admin/records/{user_id}/{record_id}` | Admin | delete a synced QR record |
 
 ## Security notes
 

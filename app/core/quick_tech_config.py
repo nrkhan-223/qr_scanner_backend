@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env.example", extra="ignore")
 
     app_name: str = "Quick QR Scanner API"
     app_env: str = "development"
@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     payment_mode: str = "mock"
     monthly_product_id: str = "quick_qr_pro_monthly"
     lifetime_product_id: str = "quick_qr_pro_lifetime"
+    monthly_price_cents: int = 19900  # ৳199.00 (minor units / paisa)
+    lifetime_price_cents: int = 99900  # ৳999.00 (minor units / paisa)
+    default_currency: str = "BDT"
+
+    admin_email: str = ""
+    admin_password: str = ""
 
     google_package_name: str = ""
     google_service_account_file: str = ""  # path to JSON key of a service account with Play "View financial data" access
@@ -51,6 +57,14 @@ class Settings(BaseSettings):
     def products(self) -> dict[str, str]:
         """product_id -> kind"""
         return {self.monthly_product_id: "subscription", self.lifetime_product_id: "lifetime"}
+
+    @property
+    def product_prices_cents(self) -> dict[str, int]:
+        """product_id -> price in cents"""
+        return {
+            self.monthly_product_id: self.monthly_price_cents,
+            self.lifetime_product_id: self.lifetime_price_cents,
+        }
 
     @property
     def cors_list(self) -> list[str]:

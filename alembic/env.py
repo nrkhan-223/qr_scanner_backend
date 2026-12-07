@@ -15,7 +15,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Load DATABASE_URL from app settings (.env / environment). Escape '%' for configparser.
+# Load DATABASE_URL from app settings (.env.example / environment). Escape '%' for configparser.
 config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 
 register_models()

@@ -4,10 +4,19 @@ from sqlalchemy.orm import Session
 from ...core.quick_tech_database import get_db
 from ...core.quick_tech_deps import get_current_user
 from ...data.models.quick_tech_user import User
-from ...data.schemas.quick_tech_premium_schemas import PremiumStatus, VerifyPurchaseRequest
+from ...data.schemas.quick_tech_premium_schemas import (
+    PremiumPlansResponse,
+    PremiumStatus,
+    VerifyPurchaseRequest,
+)
 from . import quick_tech_premium_service as svc
 
 router = APIRouter(prefix="/premium", tags=["premium"])
+
+
+@router.get("/plans", response_model=PremiumPlansResponse)
+def plans(db: Session = Depends(get_db)):
+    return svc.get_plans(db)
 
 
 @router.get("/status", response_model=PremiumStatus)
