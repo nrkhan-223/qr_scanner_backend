@@ -23,7 +23,7 @@ def get_status(db: Session, user: User) -> PremiumStatus:
     rows = [e for e in db.scalars(select(Entitlement).where(Entitlement.user_id == user.id)) if _is_live(e)]
     if not rows:
         return PremiumStatus(is_premium=False)
-    # lifetime wins; otherwise the subscription that expires last
+
     best = next((e for e in rows if e.kind == "lifetime"), None) or max(
         rows, key=lambda e: aware(e.expires_at) or datetime.max.replace(tzinfo=timezone.utc)
     )
@@ -39,7 +39,7 @@ def verify_and_store(db: Session, user: User, platform: str, product_id: str, to
     vp = verifiers.verify_purchase(platform, product_id, token)
     existing = db.scalar(select(Entitlement).where(Entitlement.purchase_ref == vp.ref))
     if existing and existing.user_id != user.id:
-        # A store purchase can only be linked to one account (prevents sharing one purchase).
+
         raise HTTPException(status.HTTP_409_CONFLICT, "This purchase is already linked to another account")
     if existing is None:
         existing = Entitlement(user_id=user.id, platform=platform, purchase_ref=vp.ref, product_id=product_id, kind=vp.kind, status=vp.state)
@@ -54,7 +54,6 @@ def verify_and_store(db: Session, user: User, platform: str, product_id: str, to
 
 
 def refresh(db: Session, user: User) -> PremiumStatus:
-    """Re-check stored purchases with the store (renewals, refunds, chargebacks). Call on app start / restore."""
     for e in list(db.scalars(select(Entitlement).where(Entitlement.user_id == user.id))):
         if e.kind == "lifetime" and e.status == "revoked":
             continue
@@ -62,9 +61,9 @@ def refresh(db: Session, user: User) -> PremiumStatus:
             vp = verifiers.verify_purchase(e.platform, e.product_id, e.purchase_ref)
         except HTTPException as ex:
             if ex.status_code == status.HTTP_402_PAYMENT_REQUIRED:
-                e.status = "revoked"  # store no longer knows the purchase
+                e.status = "revoked"
                 e.last_verified_at = utcnow()
-            continue  # network/config errors: keep last known state
+            continue
         e.status, e.expires_at, e.last_verified_at = vp.state, vp.expires_at, utcnow()
     db.commit()
     return get_status(db, user)

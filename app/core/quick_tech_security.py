@@ -58,7 +58,7 @@ def decode_access_token(token: str) -> dict:
 
 
 def new_refresh_token() -> tuple[str, str]:
-    """Returns (raw_token, sha256_hash). Only the hash is stored server-side."""
+
     raw = secrets.token_urlsafe(48)
     return raw, hash_refresh_token(raw)
 

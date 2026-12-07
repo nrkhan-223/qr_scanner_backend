@@ -7,7 +7,7 @@ from ..models.quick_tech_user import User
 
 
 def aware(dt: datetime | None) -> datetime | None:
-    """Ensure naive datetimes are treated as UTC."""
+
     if dt is not None and dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt

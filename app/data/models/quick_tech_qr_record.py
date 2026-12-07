@@ -8,7 +8,7 @@ from ...core.quick_tech_security import utcnow
 
 
 class QrRecordRow(Base):
-    """Cloud copy of the app's local `records` SQLite table (see LocalStore in lib/data/local)."""
+
 
     __tablename__ = "qr_records"
     __table_args__ = (Index("idx_qr_records_user_bucket", "user_id", "bucket", "created_at"),)

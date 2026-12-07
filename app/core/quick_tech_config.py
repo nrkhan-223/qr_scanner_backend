@@ -22,9 +22,6 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     allow_wifi_password_sync: bool = False
 
-    # ---- Premium / store billing (SRS section 7) ----
-    # "mock" = accepts tokens starting with "mock-" (development/tests only, refused in production)
-    # "live" = verifies with Google Play Developer API / App Store Server API
     payment_mode: str = "mock"
     monthly_product_id: str = "quick_qr_pro_monthly"
     lifetime_product_id: str = "quick_qr_pro_lifetime"

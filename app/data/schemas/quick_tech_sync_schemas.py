@@ -1,4 +1,3 @@
-"""Wire format = the JSON produced by QrRecord.toJson() / QrStyle.toJson() in the Flutter app."""
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -24,7 +23,6 @@ class RecordIn(BaseModel):
     @field_validator("createdAt")
     @classmethod
     def _ensure_utc(cls, v: datetime) -> datetime:
-        # Naive timestamps would otherwise adopt the PostgreSQL server timezone.
         return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
 
 

@@ -27,7 +27,7 @@ def get_current_user(
     except jwt.PyJWTError:
         raise _UNAUTH
     user = db.get(User, payload["sub"])
-    # token_version lets us invalidate every access token on password change / logout-all.
+
     if user is None or not user.is_active or payload.get("tv") != user.token_version:
         raise _UNAUTH
     return user

@@ -1,4 +1,3 @@
-"""Server-side receipt verification. The client's `isPro` flag is never trusted (SRS section 7)."""
 import base64
 import json
 import time
@@ -14,10 +13,10 @@ from ...core.quick_tech_config import Settings, get_settings
 
 @dataclass
 class VerifiedPurchase:
-    ref: str  # unique purchase reference (stored in Entitlement.purchase_ref)
+    ref: str
     product_id: str
-    kind: str  # subscription | lifetime
-    state: str  # active | expired | revoked
+    kind: str
+    state: str
     expires_at: datetime | None
 
 
@@ -29,7 +28,6 @@ def _upstream(msg: str) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, msg)
 
 
-# --------------------------------------------------------------------------- mock (dev / tests)
 def verify_mock(s: Settings, platform: str, product_id: str, token: str) -> VerifiedPurchase:
     if s.is_production:
         raise _bad("Mock payments are disabled", status.HTTP_403_FORBIDDEN)
@@ -44,7 +42,6 @@ def verify_mock(s: Settings, platform: str, product_id: str, token: str) -> Veri
     return VerifiedPurchase(ref=token, product_id=product_id, kind=kind, state=state, expires_at=exp)
 
 
-# --------------------------------------------------------------------------- Google Play
 _PLAY = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 
 
@@ -82,7 +79,6 @@ def verify_google(s: Settings, product_id: str, token: str) -> VerifiedPurchase:
                 raise _bad("Purchase does not match product")
             exp = _parse_rfc3339(items[0]["expiryTime"])
             st = d.get("subscriptionState", "")
-            # CANCELED = auto-renew off but paid until expiry; IN_GRACE_PERIOD keeps access.
             ok = st in ("SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_CANCELED", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD")
             state = "active" if ok and exp > datetime.now(timezone.utc) else "expired"
             if d.get("acknowledgementState") == "ACKNOWLEDGEMENT_STATE_PENDING" and state == "active":
@@ -95,7 +91,6 @@ def verify_google(s: Settings, product_id: str, token: str) -> VerifiedPurchase:
         if r.status_code != 200:
             raise _upstream("Google Play lookup failed")
         d = r.json()
-        # purchaseState: 0 purchased, 1 canceled, 2 pending
         if d.get("purchaseState") == 2:
             raise _bad("Payment is still pending")
         state = "active" if d.get("purchaseState") == 0 else "revoked"

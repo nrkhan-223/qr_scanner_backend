@@ -9,7 +9,7 @@ from ...core.quick_tech_security import utcnow
 
 
 class Entitlement(Base):
-    """A store purchase that has been verified server-side. Premium = any active, unexpired row."""
+
 
     __tablename__ = "entitlements"
 
