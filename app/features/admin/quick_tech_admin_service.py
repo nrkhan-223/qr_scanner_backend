@@ -19,7 +19,11 @@ from ...data.models.quick_tech_user import User
 from ...data.repositories.quick_tech_user_repository import aware, get_by_email
 from ...data.schemas.quick_tech_auth_schemas import AuthResponse
 from ..auth import quick_tech_auth_service as auth_svc
-from ..premium.quick_tech_premium_service import EffectivePricing, get_effective_pricing
+from ..premium.quick_tech_premium_service import (
+    EffectivePricing,
+    get_effective_pricing,
+    resolve_plan_period,
+)
 from ...data.schemas.quick_tech_admin_schemas import (
     AdminCreateEntitlementRequest,
     AdminCreateUserRequest,
@@ -56,7 +60,11 @@ def _effective_amount_cents(e: Entitlement, s: EffectivePricing) -> int:
         return int(e.amount_cents)
     if e.product_id in s.product_prices_cents:
         return s.product_prices_cents[e.product_id]
-    return s.lifetime_price_cents if e.kind == "lifetime" else s.monthly_price_cents
+    if e.kind == "lifetime":
+        return s.lifetime_price_cents
+    if resolve_plan_period(e, s.weekly_product_id) == "weekly":
+        return s.weekly_price_cents
+    return s.monthly_price_cents
 
 
 def _to_entitlement_out(e: Entitlement, user: User, s: EffectivePricing, now: datetime | None = None) -> AdminEntitlementOut:
@@ -112,7 +120,7 @@ def _build_user_summary(
         qr_count=qr_count,
         active_sessions=active_sessions,
         is_premium=best is not None,
-        premium_plan=("lifetime" if best.kind == "lifetime" else "monthly") if best else None,
+        premium_plan=resolve_plan_period(best, s.weekly_product_id) if best else None,
         premium_platform=best.platform if best else None,
         premium_expires_at=aware(best.expires_at) if best else None,
         total_spent_cents=spent,
@@ -177,6 +185,8 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
 
     live_user_ids: set[str] = set()
     active_subscriptions = 0
+    active_weekly = 0
+    active_monthly = 0
     active_lifetime = 0
     expired_entitlements = 0
     revoked_entitlements = 0
@@ -184,6 +194,7 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
     total_revenue_cents = 0
     gross_revenue_cents = 0
     revoked_revenue_cents = 0
+    weekly_revenue_cents = 0
     monthly_revenue_cents = 0
     lifetime_revenue_cents = 0
     estimated_mrr_cents = 0
@@ -212,6 +223,7 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
     for e in entitlements:
         price = _effective_amount_cents(e, s)
         live = _is_live(e, now)
+        period = resolve_plan_period(e, s.weekly_product_id)
         gross_revenue_cents += price
 
         if e.status == "revoked":
@@ -219,7 +231,9 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
             revoked_revenue_cents += price
         else:
             total_revenue_cents += price
-            if e.kind == "subscription":
+            if period == "weekly":
+                weekly_revenue_cents += price
+            elif period == "monthly":
                 monthly_revenue_cents += price
             else:
                 lifetime_revenue_cents += price
@@ -236,7 +250,12 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
             live_user_ids.add(e.user_id)
             if e.kind == "subscription":
                 active_subscriptions += 1
-                estimated_mrr_cents += price
+                if period == "weekly":
+                    active_weekly += 1
+                    estimated_mrr_cents += price * 4
+                else:
+                    active_monthly += 1
+                    estimated_mrr_cents += price
             else:
                 active_lifetime += 1
         elif e.status != "revoked":
@@ -296,12 +315,15 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
         total_entitlements=len(entitlements),
         active_premium_users=len(live_user_ids),
         active_subscriptions=active_subscriptions,
+        active_weekly=active_weekly,
+        active_monthly=active_monthly,
         active_lifetime=active_lifetime,
         expired_entitlements=expired_entitlements,
         revoked_entitlements=revoked_entitlements,
         total_revenue_cents=total_revenue_cents,
         gross_revenue_cents=gross_revenue_cents,
         revoked_revenue_cents=revoked_revenue_cents,
+        weekly_revenue_cents=weekly_revenue_cents,
         monthly_revenue_cents=monthly_revenue_cents,
         lifetime_revenue_cents=lifetime_revenue_cents,
         estimated_mrr_cents=estimated_mrr_cents,
@@ -340,10 +362,18 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
         favorite_records=favorite_records,
         active_sessions=active_sessions,
         qr_by_type=qr_by_type,
+        free_product_id=s.free_product_id,
+        weekly_product_id=s.weekly_product_id,
         monthly_product_id=s.monthly_product_id,
         lifetime_product_id=s.lifetime_product_id,
+        weekly_price_cents=s.weekly_price_cents,
         monthly_price_cents=s.monthly_price_cents,
         lifetime_price_cents=s.lifetime_price_cents,
+        free_title=s.free_title,
+        weekly_title=s.weekly_title,
+        monthly_title=s.monthly_title,
+        lifetime_title=s.lifetime_title,
+        free_max_scans=s.free_max_scans,
         recent_entitlements=recent_entitlements,
     )
 
@@ -395,7 +425,6 @@ def list_users(
     *,
     q: str = "",
     is_active: str = "all",
-    is_admin: str = "all",
     premium: str = "all",
     locked: str = "all",
     sort_by: str = "created_at",
@@ -405,7 +434,7 @@ def list_users(
 ) -> AdminUserListResponse:
     s = get_effective_pricing(db)
     now = utcnow()
-    stmt = select(User)
+    stmt = select(User).where(User.is_admin.is_(False))
     q_clean = q.strip().lower()
     if q_clean:
         pattern = f"%{q_clean}%"
@@ -418,11 +447,6 @@ def list_users(
         stmt = stmt.where(User.is_active.is_(True))
     elif is_active == "false":
         stmt = stmt.where(User.is_active.is_(False))
-
-    if is_admin == "true":
-        stmt = stmt.where(User.is_admin.is_(True))
-    elif is_admin == "false":
-        stmt = stmt.where(User.is_admin.is_(False))
 
     users = list(db.scalars(stmt))
     ents_by_user, qr_counts, session_counts = _user_aggregates(db, [u.id for u in users], now)
@@ -448,6 +472,8 @@ def list_users(
         summaries = [x for x in summaries if x.is_premium]
     elif premium == "free":
         summaries = [x for x in summaries if not x.is_premium]
+    elif premium == "weekly":
+        summaries = [x for x in summaries if x.premium_plan == "weekly"]
     elif premium == "monthly":
         summaries = [x for x in summaries if x.premium_plan == "monthly"]
     elif premium == "lifetime":
@@ -597,6 +623,8 @@ def get_user_detail(db: Session, user_id: str) -> AdminUserDetail:
 
 
 def create_user(db: Session, body: AdminCreateUserRequest) -> AdminUserSummary:
+    if body.is_admin:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot create admin users from user management")
     if get_by_email(db, body.email):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
     user = User(
@@ -604,7 +632,7 @@ def create_user(db: Session, body: AdminCreateUserRequest) -> AdminUserSummary:
         name=body.name.strip(),
         password_hash=hash_password(body.password),
         is_active=body.is_active,
-        is_admin=body.is_admin,
+        is_admin=False,
     )
     db.add(user)
     try:
@@ -626,6 +654,9 @@ def update_user(db: Session, user_id: str, body: AdminUpdateUserRequest, current
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot remove your own admin role")
         if body.is_active is False:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot deactivate your own account")
+
+    if not user.is_admin and body.is_admin is True:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot grant admin privileges to a normal user")
 
     if body.email is not None and body.email != user.email:
         existing = get_by_email(db, body.email)
@@ -762,16 +793,22 @@ def create_entitlement(db: Session, body: AdminCreateEntitlementRequest) -> Admi
 
     expires_at = body.expires_at
     if body.kind == "subscription" and expires_at is None and body.status == "active":
-        expires_at = utcnow() + timedelta(days=30)
+        days = 7 if (body.product_id.strip() == s.weekly_product_id or "weekly" in body.product_id.lower()) else 30
+        expires_at = utcnow() + timedelta(days=days)
     if expires_at is not None and expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
 
+    default_sub_price = (
+        s.weekly_price_cents
+        if (body.product_id.strip() == s.weekly_product_id or "weekly" in body.product_id.lower())
+        else s.monthly_price_cents
+    )
     amount_cents = (
         body.amount_cents
         if body.amount_cents is not None
         else s.product_prices_cents.get(
             body.product_id,
-            s.lifetime_price_cents if body.kind == "lifetime" else s.monthly_price_cents,
+            s.lifetime_price_cents if body.kind == "lifetime" else default_sub_price,
         )
     )
 
@@ -830,12 +867,18 @@ def update_entitlement(db: Session, entitlement_id: str, body: AdminUpdateEntitl
 def get_pricing(db: Session) -> AdminPricingOut:
     p = get_effective_pricing(db)
     return AdminPricingOut(
+        free_product_id=p.free_product_id,
+        weekly_product_id=p.weekly_product_id,
         monthly_product_id=p.monthly_product_id,
         lifetime_product_id=p.lifetime_product_id,
+        weekly_price_cents=p.weekly_price_cents,
         monthly_price_cents=p.monthly_price_cents,
         lifetime_price_cents=p.lifetime_price_cents,
+        free_title=p.free_title,
+        weekly_title=p.weekly_title,
         monthly_title=p.monthly_title,
         lifetime_title=p.lifetime_title,
+        free_max_scans=p.free_max_scans,
         currency=p.currency,
         updated_at=p.updated_at,
     )
@@ -847,21 +890,33 @@ def update_pricing(db: Session, body: AdminUpdatePricingRequest) -> AdminPricing
     if row is None:
         row = PricingConfig(
             id="default",
+            weekly_price_cents=p.weekly_price_cents,
             monthly_price_cents=p.monthly_price_cents,
             lifetime_price_cents=p.lifetime_price_cents,
+            free_title=p.free_title,
+            weekly_title=p.weekly_title,
             monthly_title=p.monthly_title,
             lifetime_title=p.lifetime_title,
+            free_max_scans=p.free_max_scans,
             currency=p.currency,
         )
         db.add(row)
+    if body.weekly_price_cents is not None:
+        row.weekly_price_cents = body.weekly_price_cents
     if body.monthly_price_cents is not None:
         row.monthly_price_cents = body.monthly_price_cents
     if body.lifetime_price_cents is not None:
         row.lifetime_price_cents = body.lifetime_price_cents
+    if body.free_title is not None:
+        row.free_title = body.free_title.strip()
+    if body.weekly_title is not None:
+        row.weekly_title = body.weekly_title.strip()
     if body.monthly_title is not None:
         row.monthly_title = body.monthly_title.strip()
     if body.lifetime_title is not None:
         row.lifetime_title = body.lifetime_title.strip()
+    if body.free_max_scans is not None:
+        row.free_max_scans = body.free_max_scans
     if body.currency is not None:
         row.currency = body.currency.strip().upper()
     row.updated_at = utcnow()

@@ -23,8 +23,12 @@ class Settings(BaseSettings):
     allow_wifi_password_sync: bool = False
 
     payment_mode: str = "mock"
+    free_product_id: str = "quick_qr_free"
+    free_max_scans: int = 10
+    weekly_product_id: str = "quick_qr_pro_weekly"
     monthly_product_id: str = "quick_qr_pro_monthly"
     lifetime_product_id: str = "quick_qr_pro_lifetime"
+    weekly_price_cents: int = 6900  # ৳69.00 (minor units / paisa)
     monthly_price_cents: int = 19900  # ৳199.00 (minor units / paisa)
     lifetime_price_cents: int = 99900  # ৳999.00 (minor units / paisa)
     default_currency: str = "BDT"
@@ -56,12 +60,17 @@ class Settings(BaseSettings):
     @property
     def products(self) -> dict[str, str]:
         """product_id -> kind"""
-        return {self.monthly_product_id: "subscription", self.lifetime_product_id: "lifetime"}
+        return {
+            self.weekly_product_id: "subscription",
+            self.monthly_product_id: "subscription",
+            self.lifetime_product_id: "lifetime",
+        }
 
     @property
     def product_prices_cents(self) -> dict[str, int]:
         """product_id -> price in cents"""
         return {
+            self.weekly_product_id: self.weekly_price_cents,
             self.monthly_product_id: self.monthly_price_cents,
             self.lifetime_product_id: self.lifetime_price_cents,
         }

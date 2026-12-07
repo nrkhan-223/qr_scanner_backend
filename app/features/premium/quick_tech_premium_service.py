@@ -2,13 +2,14 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ...core.quick_tech_config import get_settings
 from ...core.quick_tech_security import utcnow
 from ...data.models.quick_tech_entitlement import Entitlement
 from ...data.models.quick_tech_pricing import PricingConfig
+from ...data.models.quick_tech_qr_record import QrRecordRow
 from ...data.models.quick_tech_user import User
 from ...data.repositories.quick_tech_user_repository import aware
 from ...data.schemas.quick_tech_premium_schemas import (
@@ -29,18 +30,25 @@ _CURRENCY_SYMBOLS = {
 
 @dataclass
 class EffectivePricing:
+    free_product_id: str
+    weekly_product_id: str
     monthly_product_id: str
     lifetime_product_id: str
+    weekly_price_cents: int
     monthly_price_cents: int
     lifetime_price_cents: int
+    free_title: str
+    weekly_title: str
     monthly_title: str
     lifetime_title: str
+    free_max_scans: int
     currency: str
     updated_at: datetime | None = None
 
     @property
     def product_prices_cents(self) -> dict[str, int]:
         return {
+            self.weekly_product_id: self.weekly_price_cents,
             self.monthly_product_id: self.monthly_price_cents,
             self.lifetime_product_id: self.lifetime_price_cents,
         }
@@ -51,22 +59,34 @@ def get_effective_pricing(db: Session) -> EffectivePricing:
     row = db.get(PricingConfig, "default")
     if row is None:
         return EffectivePricing(
+            free_product_id=s.free_product_id,
+            weekly_product_id=s.weekly_product_id,
             monthly_product_id=s.monthly_product_id,
             lifetime_product_id=s.lifetime_product_id,
+            weekly_price_cents=s.weekly_price_cents,
             monthly_price_cents=s.monthly_price_cents,
             lifetime_price_cents=s.lifetime_price_cents,
+            free_title="Free",
+            weekly_title="Weekly Pro",
             monthly_title="Pro Monthly",
             lifetime_title="Pro Lifetime",
+            free_max_scans=s.free_max_scans,
             currency=(s.default_currency or "BDT").strip().upper(),
             updated_at=None,
         )
     return EffectivePricing(
+        free_product_id=s.free_product_id,
+        weekly_product_id=s.weekly_product_id,
         monthly_product_id=s.monthly_product_id,
         lifetime_product_id=s.lifetime_product_id,
+        weekly_price_cents=row.weekly_price_cents,
         monthly_price_cents=row.monthly_price_cents,
         lifetime_price_cents=row.lifetime_price_cents,
+        free_title=row.free_title,
+        weekly_title=row.weekly_title,
         monthly_title=row.monthly_title,
         lifetime_title=row.lifetime_title,
+        free_max_scans=row.free_max_scans,
         currency=(row.currency or s.default_currency or "BDT").strip().upper(),
         updated_at=aware(row.updated_at),
     )
@@ -81,9 +101,37 @@ def _format_price(price_cents: int, currency: str) -> tuple[str, str]:
 
 def get_plans(db: Session) -> PremiumPlansResponse:
     p = get_effective_pricing(db)
-    m_sym, m_fmt = _format_price(p.monthly_price_cents, p.currency)
+    sym, f_fmt = _format_price(0, p.currency)
+    _, w_fmt = _format_price(p.weekly_price_cents, p.currency)
+    _, m_fmt = _format_price(p.monthly_price_cents, p.currency)
     _, l_fmt = _format_price(p.lifetime_price_cents, p.currency)
     plans = [
+        PremiumPlanOut(
+            product_id=p.free_product_id,
+            kind="free",
+            billing_period="free",
+            title=p.free_title,
+            price_cents=0,
+            amount=0.0,
+            currency=p.currency,
+            currency_symbol=sym,
+            formatted_price=f_fmt,
+            max_scans=p.free_max_scans,
+            is_unlimited_scans=False,
+        ),
+        PremiumPlanOut(
+            product_id=p.weekly_product_id,
+            kind="subscription",
+            billing_period="weekly",
+            title=p.weekly_title,
+            price_cents=p.weekly_price_cents,
+            amount=round(p.weekly_price_cents / 100, 2),
+            currency=p.currency,
+            currency_symbol=sym,
+            formatted_price=w_fmt,
+            max_scans=None,
+            is_unlimited_scans=True,
+        ),
         PremiumPlanOut(
             product_id=p.monthly_product_id,
             kind="subscription",
@@ -92,8 +140,10 @@ def get_plans(db: Session) -> PremiumPlansResponse:
             price_cents=p.monthly_price_cents,
             amount=round(p.monthly_price_cents / 100, 2),
             currency=p.currency,
-            currency_symbol=m_sym,
+            currency_symbol=sym,
             formatted_price=m_fmt,
+            max_scans=None,
+            is_unlimited_scans=True,
         ),
         PremiumPlanOut(
             product_id=p.lifetime_product_id,
@@ -103,11 +153,18 @@ def get_plans(db: Session) -> PremiumPlansResponse:
             price_cents=p.lifetime_price_cents,
             amount=round(p.lifetime_price_cents / 100, 2),
             currency=p.currency,
-            currency_symbol=m_sym,
+            currency_symbol=sym,
             formatted_price=l_fmt,
+            max_scans=None,
+            is_unlimited_scans=True,
         ),
     ]
-    return PremiumPlansResponse(currency=p.currency, currency_symbol=m_sym, plans=plans)
+    return PremiumPlansResponse(
+        currency=p.currency,
+        currency_symbol=sym,
+        free_max_scans=p.free_max_scans,
+        plans=plans,
+    )
 
 
 def _is_live(e: Entitlement) -> bool:
@@ -117,19 +174,48 @@ def _is_live(e: Entitlement) -> bool:
     return exp is None or exp > utcnow()
 
 
+def resolve_plan_period(ent: Entitlement, weekly_product_id: str) -> str:
+    if ent.kind == "lifetime":
+        return "lifetime"
+    if ent.product_id == weekly_product_id or "weekly" in ent.product_id.lower():
+        return "weekly"
+    return "monthly"
+
+
 def get_status(db: Session, user: User) -> PremiumStatus:
+    p = get_effective_pricing(db)
+    used_scans = (
+        db.scalar(
+            select(func.count())
+            .select_from(QrRecordRow)
+            .where(QrRecordRow.user_id == user.id, QrRecordRow.bucket == "scanned")
+        )
+        or 0
+    )
     rows = [e for e in db.scalars(select(Entitlement).where(Entitlement.user_id == user.id)) if _is_live(e)]
     if not rows:
-        return PremiumStatus(is_premium=False)
+        return PremiumStatus(
+            is_premium=False,
+            plan="free",
+            max_scans=p.free_max_scans,
+            used_scans=used_scans,
+            remaining_scans=max(0, p.free_max_scans - used_scans),
+            is_unlimited_scans=False,
+        )
 
     best = next((e for e in rows if e.kind == "lifetime"), None) or max(
         rows, key=lambda e: aware(e.expires_at) or datetime.max.replace(tzinfo=timezone.utc)
     )
+    plan = resolve_plan_period(best, p.weekly_product_id)
     return PremiumStatus(
         is_premium=True,
-        plan="lifetime" if best.kind == "lifetime" else "monthly",
+        plan=plan,
         expires_at=aware(best.expires_at),
         platform=best.platform,
+        max_scans=None,
+        used_scans=used_scans,
+        remaining_scans=None,
+        is_unlimited_scans=True,
     )
 
 

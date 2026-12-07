@@ -69,6 +69,8 @@ class AdminDashboardStats(BaseModel):
     total_entitlements: int
     active_premium_users: int
     active_subscriptions: int
+    active_weekly: int = 0
+    active_monthly: int = 0
     active_lifetime: int
     expired_entitlements: int
     revoked_entitlements: int
@@ -76,6 +78,7 @@ class AdminDashboardStats(BaseModel):
     total_revenue_cents: int
     gross_revenue_cents: int
     revoked_revenue_cents: int
+    weekly_revenue_cents: int = 0
     monthly_revenue_cents: int
     lifetime_revenue_cents: int
     estimated_mrr_cents: int
@@ -90,11 +93,19 @@ class AdminDashboardStats(BaseModel):
     favorite_records: int
     active_sessions: int
     qr_by_type: list[QrTypeCount]
-    # Config prices (cents)
+    # Config prices (cents) & limits
+    free_product_id: str
+    weekly_product_id: str
     monthly_product_id: str
     lifetime_product_id: str
+    weekly_price_cents: int
     monthly_price_cents: int
     lifetime_price_cents: int
+    free_title: str
+    weekly_title: str
+    monthly_title: str
+    lifetime_title: str
+    free_max_scans: int
     # Recent entitlements
     recent_entitlements: list[AdminEntitlementOut]
 
@@ -112,7 +123,7 @@ class AdminUserSummary(BaseModel):
     qr_count: int
     active_sessions: int
     is_premium: bool
-    premium_plan: Literal["monthly", "lifetime"] | None = None
+    premium_plan: Literal["weekly", "monthly", "lifetime"] | None = None
     premium_platform: str | None = None
     premium_expires_at: datetime | None = None
     total_spent_cents: int
@@ -127,21 +138,31 @@ class AdminUserListResponse(BaseModel):
 
 
 class AdminPricingOut(BaseModel):
+    free_product_id: str
+    weekly_product_id: str
     monthly_product_id: str
     lifetime_product_id: str
+    weekly_price_cents: int
     monthly_price_cents: int
     lifetime_price_cents: int
+    free_title: str
+    weekly_title: str
     monthly_title: str
     lifetime_title: str
+    free_max_scans: int
     currency: str
     updated_at: datetime | None = None
 
 
 class AdminUpdatePricingRequest(BaseModel):
+    weekly_price_cents: int | None = Field(default=None, ge=0)
     monthly_price_cents: int | None = Field(default=None, ge=0)
     lifetime_price_cents: int | None = Field(default=None, ge=0)
+    free_title: str | None = Field(default=None, min_length=1, max_length=80)
+    weekly_title: str | None = Field(default=None, min_length=1, max_length=80)
     monthly_title: str | None = Field(default=None, min_length=1, max_length=80)
     lifetime_title: str | None = Field(default=None, min_length=1, max_length=80)
+    free_max_scans: int | None = Field(default=None, ge=0)
     currency: str | None = Field(default=None, min_length=3, max_length=8)
 
 

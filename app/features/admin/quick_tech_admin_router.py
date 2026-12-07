@@ -71,8 +71,7 @@ def update_pricing(
 def list_users(
     q: str = Query(default="", max_length=120),
     is_active: str = Query(default="all", pattern="^(all|true|false)$"),
-    is_admin: str = Query(default="all", pattern="^(all|true|false)$"),
-    premium: str = Query(default="all", pattern="^(all|free|premium|monthly|lifetime|expired)$"),
+    premium: str = Query(default="all", pattern="^(all|free|premium|weekly|monthly|lifetime|expired)$"),
     locked: str = Query(default="all", pattern="^(all|true|false)$"),
     sort_by: str = Query(default="created_at", pattern="^(created_at|email|name|qr_count|spent)$"),
     sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
@@ -85,7 +84,6 @@ def list_users(
         db,
         q=q,
         is_active=is_active,
-        is_admin=is_admin,
         premium=premium,
         locked=locked,
         sort_by=sort_by,

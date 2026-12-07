@@ -4,8 +4,10 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://postgres:postgres@lo
 os.environ["MAX_FAILED_LOGINS"] = "3"
 os.environ["ADMIN_EMAIL"] = "admin@quicktech.dev"
 os.environ["ADMIN_PASSWORD"] = "AdminPass123"
+os.environ["WEEKLY_PRICE_CENTS"] = "6900"
 os.environ["MONTHLY_PRICE_CENTS"] = "19900"
 os.environ["LIFETIME_PRICE_CENTS"] = "99900"
+os.environ["FREE_MAX_SCANS"] = "10"
 os.environ["DEFAULT_CURRENCY"] = "BDT"
 
 import pytest
@@ -93,6 +95,9 @@ def test_admin_ui_served(client: TestClient):
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     assert "Quick QR Admin" in r.text
+    assert "users-role-filter" not in r.text
+    assert "cu-admin" not in r.text
+    assert "eu-admin" not in r.text
 
 
 def test_mobile_pricing_endpoint_returns_bdt(client: TestClient):
@@ -101,14 +106,31 @@ def test_mobile_pricing_endpoint_returns_bdt(client: TestClient):
     data = r.json()
     assert data["currency"] == "BDT"
     assert data["currency_symbol"] == "৳"
-    assert len(data["plans"]) == 2
+    assert data["free_max_scans"] == 10
+    assert len(data["plans"]) == 4
+
+    free = next(p for p in data["plans"] if p["billing_period"] == "free")
+    weekly = next(p for p in data["plans"] if p["billing_period"] == "weekly")
     monthly = next(p for p in data["plans"] if p["billing_period"] == "monthly")
     lifetime = next(p for p in data["plans"] if p["billing_period"] == "lifetime")
+
+    assert free["price_cents"] == 0
+    assert free["max_scans"] == 10
+    assert free["is_unlimited_scans"] is False
+
+    assert weekly["price_cents"] == 6900
+    assert weekly["formatted_price"] == "৳69.00"
+    assert weekly["max_scans"] is None
+    assert weekly["is_unlimited_scans"] is True
+
     assert monthly["price_cents"] == 19900
     assert monthly["amount"] == 199.0
     assert monthly["formatted_price"] == "৳199.00"
+    assert monthly["is_unlimited_scans"] is True
+
     assert lifetime["price_cents"] == 99900
     assert lifetime["formatted_price"] == "৳999.00"
+    assert lifetime["is_unlimited_scans"] is True
 
 
 def test_admin_can_edit_pricing_and_mobile_plans_update(client: TestClient):
@@ -117,13 +139,19 @@ def test_admin_can_edit_pricing_and_mobile_plans_update(client: TestClient):
 
     p0 = client.get("/api/v1/admin/pricing", headers=ah)
     assert p0.status_code == 200
+    assert p0.json()["weekly_price_cents"] == 6900
     assert p0.json()["monthly_price_cents"] == 19900
+    assert p0.json()["free_max_scans"] == 10
     assert p0.json()["currency"] == "BDT"
 
     upd = client.patch(
         "/api/v1/admin/pricing",
         headers=ah,
         json={
+            "free_title": "Free Starter",
+            "free_max_scans": 25,
+            "weekly_price_cents": 7900,
+            "weekly_title": "Quick QR Pro Weekly",
             "monthly_price_cents": 24900,
             "lifetime_price_cents": 129900,
             "monthly_title": "Quick QR Pro Monthly",
@@ -132,21 +160,137 @@ def test_admin_can_edit_pricing_and_mobile_plans_update(client: TestClient):
         },
     )
     assert upd.status_code == 200, upd.text
+    assert upd.json()["free_max_scans"] == 25
+    assert upd.json()["weekly_price_cents"] == 7900
     assert upd.json()["monthly_price_cents"] == 24900
     assert upd.json()["lifetime_price_cents"] == 129900
 
     # Mobile pricing API reflects updated values immediately
-    plans = client.get("/api/v1/premium/plans").json()["plans"]
+    plans_res = client.get("/api/v1/premium/plans").json()
+    assert plans_res["free_max_scans"] == 25
+    plans = plans_res["plans"]
+    free = next(x for x in plans if x["billing_period"] == "free")
+    weekly = next(x for x in plans if x["billing_period"] == "weekly")
     monthly = next(x for x in plans if x["billing_period"] == "monthly")
     lifetime = next(x for x in plans if x["billing_period"] == "lifetime")
+    assert free["title"] == "Free Starter"
+    assert free["max_scans"] == 25
+    assert weekly["title"] == "Quick QR Pro Weekly"
+    assert weekly["formatted_price"] == "৳79.00"
     assert monthly["title"] == "Quick QR Pro Monthly"
     assert monthly["formatted_price"] == "৳249.00"
     assert lifetime["formatted_price"] == "৳1,299.00"
 
-    # Admin stats also reflect updated prices
+    # Admin stats also reflect updated prices & free scan limit
     stats = client.get("/api/v1/admin/stats", headers=ah).json()
+    assert stats["free_max_scans"] == 25
+    assert stats["weekly_price_cents"] == 7900
     assert stats["monthly_price_cents"] == 24900
     assert stats["lifetime_price_cents"] == 129900
+
+
+def test_weekly_pro_and_dynamic_free_scan_limit(client: TestClient):
+    admin = login(client, "admin@quicktech.dev", "AdminPass123")
+    ah = hdr(admin["access_token"])
+
+    u = reg(client, "scanner@example.com", name="Scanner")
+    uh = hdr(u["access_token"])
+
+    # Default free plan allows 10 scans
+    st = client.get("/api/v1/premium/status", headers=uh).json()
+    assert st["is_premium"] is False
+    assert st["plan"] == "free"
+    assert st["max_scans"] == 10
+    assert st["used_scans"] == 0
+    assert st["remaining_scans"] == 10
+    assert st["is_unlimited_scans"] is False
+
+    def make_scan(i: int) -> dict:
+        return {
+            "id": f"scan-{i}",
+            "type": "url",
+            "title": f"Scan {i}",
+            "content": f"https://example.com/{i}",
+            "createdAt": "2026-12-07T10:00:00Z",
+            "isFavorite": False,
+            "source": "camera",
+        }
+
+    # Sync 10 scanned QR records -> allowed
+    r10 = client.post(
+        "/api/v1/sync/records",
+        headers=uh,
+        json={"bucket": "scanned", "records": [make_scan(i) for i in range(1, 11)]},
+    )
+    assert r10.status_code == 200, r10.text
+    assert r10.json()["upserted"] == 10
+
+    st2 = client.get("/api/v1/premium/status", headers=uh).json()
+    assert st2["used_scans"] == 10
+    assert st2["remaining_scans"] == 0
+
+    # Updating an existing scanned record still succeeds
+    r_upd = client.post(
+        "/api/v1/sync/records",
+        headers=uh,
+        json={"bucket": "scanned", "records": [make_scan(1)]},
+    )
+    assert r_upd.status_code == 200
+
+    # 11th scanned QR record blocked on free plan
+    r11 = client.post(
+        "/api/v1/sync/records",
+        headers=uh,
+        json={"bucket": "scanned", "records": [make_scan(11)]},
+    )
+    assert r11.status_code == 403
+
+    # Admin dynamically raises free_max_scans to 12
+    assert client.patch("/api/v1/admin/pricing", headers=ah, json={"free_max_scans": 12}).status_code == 200
+    st3 = client.get("/api/v1/premium/status", headers=uh).json()
+    assert st3["max_scans"] == 12
+    assert st3["remaining_scans"] == 2
+
+    # Now 11th & 12th succeed, 13th is blocked
+    assert client.post(
+        "/api/v1/sync/records",
+        headers=uh,
+        json={"bucket": "scanned", "records": [make_scan(11), make_scan(12)]},
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/sync/records",
+        headers=uh,
+        json={"bucket": "scanned", "records": [make_scan(13)]},
+    ).status_code == 403
+
+    # Upgrade to Weekly Pro -> unlimited scanning
+    ver = client.post(
+        "/api/v1/premium/verify",
+        headers=uh,
+        json={"platform": "google", "product_id": "quick_qr_pro_weekly", "token": "mock-week-scanner"},
+    )
+    assert ver.status_code == 200, ver.text
+    vj = ver.json()
+    assert vj["is_premium"] is True
+    assert vj["plan"] == "weekly"
+    assert vj["max_scans"] is None
+    assert vj["remaining_scans"] is None
+    assert vj["is_unlimited_scans"] is True
+
+    # Pro user can scan/sync unlimited records
+    r_pro = client.post(
+        "/api/v1/sync/records",
+        headers=uh,
+        json={"bucket": "scanned", "records": [make_scan(i) for i in range(13, 25)]},
+    )
+    assert r_pro.status_code == 200 and r_pro.json()["upserted"] == 12
+
+    # Admin filter & stats recognize Weekly Pro
+    weekly_users = client.get("/api/v1/admin/users?premium=weekly", headers=ah).json()
+    assert weekly_users["total"] == 1 and weekly_users["items"][0]["premium_plan"] == "weekly"
+    stats = client.get("/api/v1/admin/stats", headers=ah).json()
+    assert stats["active_weekly"] == 1
+    assert stats["weekly_revenue_cents"] == 6900
 
 
 def test_admin_auth_and_permissions(client: TestClient):
@@ -242,6 +386,18 @@ def test_user_crud_lock_unlock_and_cascade_delete(client: TestClient):
     ah = hdr(admin["access_token"])
     admin_id = admin["user"]["id"]
 
+    # Admin users are hidden from Users Management list
+    all_users = client.get("/api/v1/admin/users", headers=ah).json()
+    assert all_users["total"] == 0
+    assert client.get("/api/v1/admin/users?q=admin@quicktech.dev", headers=ah).json()["total"] == 0
+
+    # Cannot create admin user from user management
+    assert client.post(
+        "/api/v1/admin/users",
+        headers=ah,
+        json={"email": "otheradmin@example.com", "name": "Other Admin", "password": "Password123", "is_active": True, "is_admin": True},
+    ).status_code == 400
+
     # Create user via admin
     created = client.post(
         "/api/v1/admin/users",
@@ -251,9 +407,18 @@ def test_user_crud_lock_unlock_and_cascade_delete(client: TestClient):
     assert created.status_code == 201, created.text
     dave_id = created.json()["id"]
 
-    # List & filter
+    # List & filter (admin remains hidden, only normal user appears)
+    all_users = client.get("/api/v1/admin/users", headers=ah).json()
+    assert all_users["total"] == 1 and all_users["items"][0]["id"] == dave_id
     listed = client.get("/api/v1/admin/users?q=dave", headers=ah).json()
     assert listed["total"] == 1 and listed["items"][0]["email"] == "dave@example.com"
+
+    # Cannot grant admin privilege when editing normal user
+    assert client.patch(
+        f"/api/v1/admin/users/{dave_id}",
+        headers=ah,
+        json={"is_admin": True},
+    ).status_code == 400
 
     # Trigger lockout on Dave
     for _ in range(3):

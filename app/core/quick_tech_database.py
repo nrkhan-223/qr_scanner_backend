@@ -51,6 +51,16 @@ def _ensure_schema_columns() -> None:
             stmts.append("ALTER TABLE entitlements ADD COLUMN amount_cents INTEGER")
         if "currency" not in ent_cols:
             stmts.append("ALTER TABLE entitlements ADD COLUMN currency VARCHAR(8) NOT NULL DEFAULT 'BDT'")
+    if "pricing_configs" in tables:
+        price_cols = {c["name"] for c in insp.get_columns("pricing_configs")}
+        if "weekly_price_cents" not in price_cols:
+            stmts.append("ALTER TABLE pricing_configs ADD COLUMN weekly_price_cents INTEGER NOT NULL DEFAULT 6900")
+        if "free_title" not in price_cols:
+            stmts.append("ALTER TABLE pricing_configs ADD COLUMN free_title VARCHAR(80) NOT NULL DEFAULT 'Free'")
+        if "weekly_title" not in price_cols:
+            stmts.append("ALTER TABLE pricing_configs ADD COLUMN weekly_title VARCHAR(80) NOT NULL DEFAULT 'Weekly Pro'")
+        if "free_max_scans" not in price_cols:
+            stmts.append("ALTER TABLE pricing_configs ADD COLUMN free_max_scans INTEGER NOT NULL DEFAULT 10")
     if stmts:
         with engine.begin() as conn:
             for sql in stmts:

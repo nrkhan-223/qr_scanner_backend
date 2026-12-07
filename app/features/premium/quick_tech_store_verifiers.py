@@ -37,7 +37,8 @@ def verify_mock(s: Settings, platform: str, product_id: str, token: str) -> Veri
     state = "revoked" if "revoked" in token else "expired" if "expired" in token else "active"
     exp = None
     if kind == "subscription":
-        delta = -86400 if state != "active" else 30 * 86400
+        days = 7 if product_id == s.weekly_product_id else 30
+        delta = -86400 if state != "active" else days * 86400
         exp = datetime.fromtimestamp(time.time() + delta, tz=timezone.utc)
     return VerifiedPurchase(ref=token, product_id=product_id, kind=kind, state=state, expires_at=exp)
 

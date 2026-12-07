@@ -622,14 +622,10 @@
             <option value="true">Active Only</option>
             <option value="false">Inactive Only</option>
           </select>
-          <select id="users-role-filter" class="select">
-            <option value="all">Role: All</option>
-            <option value="admin">Admins</option>
-            <option value="user">Regular Users</option>
-          </select>
           <select id="users-plan-filter" class="select">
             <option value="all">Plan: All</option>
             <option value="premium">Any Premium</option>
+            <option value="weekly">Weekly Pro</option>
             <option value="monthly">Monthly Pro</option>
             <option value="lifetime">Lifetime Pro</option>
             <option value="free">Free</option>
@@ -653,7 +649,7 @@
             <thead>
               <tr>
                 <th>User</th>
-                <th>Status &amp; Role</th>
+                <th>Status</th>
                 <th>Premium Plan</th>
                 <th>QR Records</th>
                 <th>Sessions</th>
@@ -1028,7 +1024,7 @@
         <div class="card">
           <div class="kpi-label">Est. Monthly Recurring (MRR)</div>
           <div class="kpi-value kpi-indigo">${esc(money(s.estimated_mrr_cents, s.currency))}</div>
-          <div class="kpi-sub">${s.active_subscriptions} active monthly sub(s) · 30d rev ${esc(money(s.recent_revenue_30d_cents, s.currency))}</div>
+          <div class="kpi-sub">${s.active_subscriptions} active sub(s) (${s.active_weekly} weekly · ${s.active_monthly} monthly) · 30d rev ${esc(money(s.recent_revenue_30d_cents, s.currency))}</div>
         </div>
         <div class="card">
           <div class="kpi-label">Total Users</div>
@@ -1038,7 +1034,7 @@
         <div class="card">
           <div class="kpi-label">Active Premium Users</div>
           <div class="kpi-value kpi-amber">${s.active_premium_users}</div>
-          <div class="kpi-sub">${conv}% conversion · ${s.active_lifetime} lifetime · ${s.active_subscriptions} monthly</div>
+          <div class="kpi-sub">${conv}% conversion · ${s.active_lifetime} lifetime · ${s.active_monthly} monthly · ${s.active_weekly} weekly</div>
         </div>
         <div class="card">
           <div class="kpi-label">Cloud QR Records</div>
@@ -1082,6 +1078,10 @@
 
       const planHtml = `
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Weekly Subscriptions Revenue</span>
+          <strong>${esc(money(s.weekly_revenue_cents, s.currency))}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
           <span>Monthly Subscriptions Revenue</span>
           <strong>${esc(money(s.monthly_revenue_cents, s.currency))}</strong>
         </div>
@@ -1098,13 +1098,25 @@
         : `<span class="muted">No synced QR records yet.</span>`;
 
       // Pricing
-      $("pricing-body").innerHTML = `
-        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
-          <span>Monthly (<span class="mono">${esc(s.monthly_product_id)}</span>)</span>
+ $("pricing-body").innerHTML = `
+        <div style="display:grid;grid-template-columns:140px 1fr auto;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+          <span>${esc(s.free_title)}</span>
+          <span class="muted">· Max ${s.free_max_scans} scans</span>
+          <strong>${esc(money(0, s.currency))}</strong>
+        </div>
+        <div style="display:grid;grid-template-columns:140px 1fr auto;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+          <span>${esc(s.weekly_title)}</span>
+          <span class="muted">· Unlimited scans</span>
+          <strong>${esc(money(s.weekly_price_cents, s.currency))}</strong>
+        </div>
+        <div style="display:grid;grid-template-columns:140px 1fr auto;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+          <span>${esc(s.monthly_title)}</span>
+          <span class="muted">· Unlimited scans</span>
           <strong>${esc(money(s.monthly_price_cents, s.currency))}</strong>
         </div>
-        <div style="display:flex;justify-content:space-between;padding:6px 0;">
-          <span>Lifetime (<span class="mono">${esc(s.lifetime_product_id)}</span>)</span>
+        <div style="display:grid;grid-template-columns:140px 1fr auto;align-items:center;padding:6px 0;">
+          <span>${esc(s.lifetime_title)}</span>
+          <span class="muted">· Unlimited scans</span>
           <strong>${esc(money(s.lifetime_price_cents, s.currency))}</strong>
         </div>
       `;
@@ -1144,26 +1156,46 @@
             </div>
             <div class="row-2">
               <div class="field">
-                <label>Monthly Title</label>
+                <label>Free Plan Title</label>
+                <input id="ep-ftitle" class="input" required maxlength="80" value="${esc(p.free_title)}" />
+              </div>
+              <div class="field">
+                <label>Free Max Scans (0+)</label>
+                <input id="ep-fmax" class="input" type="number" step="1" min="0" required value="${p.free_max_scans}" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Weekly Pro Title</label>
+                <input id="ep-wtitle" class="input" required maxlength="80" value="${esc(p.weekly_title)}" />
+              </div>
+              <div class="field">
+                <label>Weekly Pro Price (${esc(p.currency)})</label>
+                <input id="ep-wprice" class="input" type="number" step="0.01" min="0" required value="${(p.weekly_price_cents / 100).toFixed(2)}" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Monthly Pro Title</label>
                 <input id="ep-mtitle" class="input" required maxlength="80" value="${esc(p.monthly_title)}" />
               </div>
               <div class="field">
-                <label>Monthly Price (${esc(p.currency)})</label>
+                <label>Monthly Pro Price (${esc(p.currency)})</label>
                 <input id="ep-mprice" class="input" type="number" step="0.01" min="0" required value="${(p.monthly_price_cents / 100).toFixed(2)}" />
               </div>
             </div>
             <div class="row-2">
               <div class="field">
-                <label>Lifetime Title</label>
+                <label>Lifetime Pro Title</label>
                 <input id="ep-ltitle" class="input" required maxlength="80" value="${esc(p.lifetime_title)}" />
               </div>
               <div class="field">
-                <label>Lifetime Price (${esc(p.currency)})</label>
+                <label>Lifetime Pro Price (${esc(p.currency)})</label>
                 <input id="ep-lprice" class="input" type="number" step="0.01" min="0" required value="${(p.lifetime_price_cents / 100).toFixed(2)}" />
               </div>
             </div>
             <div class="muted" style="font-size:12px;margin-bottom:6px;">
-              Updates <code>GET /api/v1/premium/plans</code> for mobile apps and future purchases immediately. Past entitlement amounts remain unchanged.
+              Free users are limited to the configured max scans; Weekly, Monthly, and Lifetime Pro users get unlimited scans. Updates <code>GET /api/v1/premium/plans</code> immediately.
             </div>
             <div class="modal-foot">
               <button type="button" class="btn" onclick="closeModal()">Cancel</button>
@@ -1178,6 +1210,10 @@
               method: "PATCH",
               body: JSON.stringify({
                 currency: $("ep-currency").value.trim().toUpperCase(),
+                free_title: $("ep-ftitle").value.trim(),
+                free_max_scans: parseInt($("ep-fmax").value, 10),
+                weekly_title: $("ep-wtitle").value.trim(),
+                weekly_price_cents: Math.round(parseFloat($("ep-wprice").value) * 100),
                 monthly_title: $("ep-mtitle").value.trim(),
                 monthly_price_cents: Math.round(parseFloat($("ep-mprice").value) * 100),
                 lifetime_title: $("ep-ltitle").value.trim(),
@@ -1205,7 +1241,7 @@
 
     /* ---------- Users ---------- */
     let userSearchTimer = null;
-    ["users-active-filter", "users-role-filter", "users-plan-filter", "users-locked-filter", "users-sort"].forEach((id) => {
+    ["users-active-filter", "users-plan-filter", "users-locked-filter", "users-sort"].forEach((id) => {
       $(id).addEventListener("change", () => { state.usersPage = 1; loadUsers(); });
     });
     $("users-search").addEventListener("input", () => {
@@ -1215,12 +1251,9 @@
 
     async function loadUsers() {
       const [sort_by, sort_dir] = $("users-sort").value.split(":");
-      const roleVal = $("users-role-filter").value;
-      const is_admin = roleVal === "admin" ? "true" : roleVal === "user" ? "false" : "all";
       const params = new URLSearchParams({
         q: $("users-search").value.trim(),
         is_active: $("users-active-filter").value,
-        is_admin,
         premium: $("users-plan-filter").value,
         locked: $("users-locked-filter").value,
         sort_by,
@@ -1240,9 +1273,8 @@
       const currency = state.stats?.currency || "BDT";
       $("users-tbody").innerHTML = data.items.length
         ? data.items.map((u) => {
-            const roleBadges = [
+            const statusBadges = [
               u.is_active ? `<span class="badge badge-green">active</span>` : `<span class="badge badge-red">disabled</span>`,
-              u.is_admin ? `<span class="badge badge-indigo">admin</span>` : "",
               u.is_locked ? `<span class="badge badge-amber">locked</span>` : "",
             ].filter(Boolean).join(" ");
 
@@ -1256,7 +1288,7 @@
                   <div><strong>${esc(u.email)}</strong></div>
                   <div class="muted" style="font-size:12px;">${esc(u.name || "No name")} · <span class="mono">${esc(u.id.slice(0, 8))}</span></div>
                 </td>
-                <td>${roleBadges}</td>
+                <td>${statusBadges}</td>
                 <td>
                   ${planBadge}
                   ${u.premium_expires_at ? `<div class="muted" style="font-size:11px;">Exp: ${esc(fmtShortDate(u.premium_expires_at))}</div>` : ""}
@@ -1316,7 +1348,6 @@
           <div class="field"><label>Name</label><input id="cu-name" class="input" type="text" maxlength="120" /></div>
           <div class="field"><label>Password (min 8 chars, letters &amp; digits)</label><input id="cu-pw" class="input" type="password" required /></div>
           <div class="check-row"><input id="cu-active" type="checkbox" checked /><label for="cu-active">Account Active</label></div>
-          <div class="check-row"><input id="cu-admin" type="checkbox" /><label for="cu-admin">Grant Admin Privileges</label></div>
           <div class="modal-foot">
             <button type="button" class="btn" onclick="closeModal()">Cancel</button>
             <button type="submit" class="btn btn-primary">Create User</button>
@@ -1333,7 +1364,6 @@
               name: $("cu-name").value.trim(),
               password: $("cu-pw").value,
               is_active: $("cu-active").checked,
-              is_admin: $("cu-admin").checked,
             }),
           });
           toast("User created", "success");
@@ -1439,7 +1469,6 @@
             <div class="field"><label>Name</label><input id="eu-name" class="input" type="text" maxlength="120" value="${esc(u.name)}" /></div>
             <div class="field"><label>Reset Password (leave blank to keep current)</label><input id="eu-pw" class="input" type="password" placeholder="Optional new password..." /></div>
             <div class="check-row"><input id="eu-active" type="checkbox" ${u.is_active ? "checked" : ""} /><label for="eu-active">Account Active</label></div>
-            <div class="check-row"><input id="eu-admin" type="checkbox" ${u.is_admin ? "checked" : ""} /><label for="eu-admin">Admin Privileges</label></div>
             ${u.is_locked || u.failed_logins > 0 ? `<div class="check-row"><input id="eu-unlock" type="checkbox" checked /><label for="eu-unlock">Unlock account &amp; reset failed login counter (${u.failed_logins})</label></div>` : `<input id="eu-unlock" type="checkbox" class="hidden" />`}
             <div class="check-row"><input id="eu-logout" type="checkbox" /><label for="eu-logout">Force sign-out on all devices</label></div>
             <div class="modal-foot">
@@ -1454,7 +1483,6 @@
             email: $("eu-email").value.trim(),
             name: $("eu-name").value.trim(),
             is_active: $("eu-active").checked,
-            is_admin: $("eu-admin").checked,
             unlock: $("eu-unlock").checked,
             force_logout_all: $("eu-logout").checked,
           };
@@ -1570,8 +1598,10 @@
 
     function openGrantEntitlement(prefillUserId = "") {
       const currency = state.stats?.currency || "BDT";
+      const weeklyId = state.stats?.weekly_product_id || "quick_qr_pro_weekly";
       const monthlyId = state.stats?.monthly_product_id || "quick_qr_pro_monthly";
       const lifetimeId = state.stats?.lifetime_product_id || "quick_qr_pro_lifetime";
+      const weeklyAmt = ((state.stats?.weekly_price_cents ?? 6900) / 100).toFixed(2);
       const monthlyAmt = ((state.stats?.monthly_price_cents ?? 19900) / 100).toFixed(2);
       const lifetimeAmt = ((state.stats?.lifetime_price_cents ?? 99900) / 100).toFixed(2);
 
@@ -1588,10 +1618,11 @@
               </select>
             </div>
             <div class="field">
-              <label>Kind</label>
+              <label>Plan / Kind</label>
               <select id="ge-kind" class="select">
-                <option value="lifetime">lifetime</option>
-                <option value="subscription">subscription</option>
+                <option value="lifetime">lifetime (Lifetime Pro)</option>
+                <option value="weekly">subscription (Weekly Pro)</option>
+                <option value="monthly">subscription (Monthly Pro)</option>
               </select>
             </div>
           </div>
@@ -1623,21 +1654,22 @@
 
       $("ge-kind").addEventListener("change", () => {
         const k = $("ge-kind").value;
-        $("ge-prod").value = k === "subscription" ? monthlyId : lifetimeId;
-        $("ge-amount").value = k === "subscription" ? monthlyAmt : lifetimeAmt;
+        $("ge-prod").value = k === "weekly" ? weeklyId : k === "monthly" ? monthlyId : lifetimeId;
+        $("ge-amount").value = k === "weekly" ? weeklyAmt : k === "monthly" ? monthlyAmt : lifetimeAmt;
       });
 
       $("grant-ent-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const amtStr = $("ge-amount").value;
         const expVal = $("ge-exp").value;
+        const selectedPlan = $("ge-kind").value;
         try {
           await api("/admin/entitlements", {
             method: "POST",
             body: JSON.stringify({
               user_id: $("ge-uid").value.trim(),
               platform: $("ge-plat").value,
-              kind: $("ge-kind").value,
+              kind: selectedPlan === "lifetime" ? "lifetime" : "subscription",
               product_id: $("ge-prod").value.trim(),
               status: $("ge-status").value,
               amount_cents: amtStr === "" ? null : Math.round(parseFloat(amtStr) * 100),

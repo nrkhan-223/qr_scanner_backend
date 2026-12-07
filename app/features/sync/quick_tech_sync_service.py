@@ -2,7 +2,8 @@
 import json
 import re
 
-from sqlalchemy import delete, select
+from fastapi import HTTPException, status
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ...core.quick_tech_config import get_settings
@@ -10,6 +11,7 @@ from ...data.models.quick_tech_qr_record import QrRecordRow
 from ...data.models.quick_tech_user import User
 from ...data.repositories.quick_tech_user_repository import aware
 from ...data.schemas.quick_tech_sync_schemas import RecordIn, RecordOut
+from ..premium.quick_tech_premium_service import get_status
 
 # WIFI:T:WPA;S:name;P:secret;;   (P: value may contain escaped \; sequences)
 _WIFI_PASS = re.compile(r"(?<!\\)P:(?:\\.|[^;\\])*;", re.IGNORECASE)
@@ -33,6 +35,18 @@ def upsert_records(db: Session, user: User, bucket: str, records: list[RecordIn]
         r.id: r
         for r in db.scalars(select(QrRecordRow).where(QrRecordRow.user_id == user.id, QrRecordRow.id.in_(ids)))
     }
+
+    if bucket == "scanned":
+        prem = get_status(db, user)
+        if not prem.is_unlimited_scans:
+            limit = prem.max_scans if prem.max_scans is not None else 0
+            new_ids = {r.id for r in records if r.id not in existing}
+            if prem.used_scans + len(new_ids) > limit:
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    f"Free plan allows up to {limit} scanned QR codes. Upgrade to Pro for unlimited scanning.",
+                )
+
     for r in records:
         row = existing.get(r.id)
         if row is not None and row.bucket != bucket:
