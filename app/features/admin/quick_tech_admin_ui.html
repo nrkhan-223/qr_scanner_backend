@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick QR — Admin Panel</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121931;
+      --surface-2: #18213f;
+      --border: #253156;
+      --text: #e8ecf8;
+      --muted: #93a1c8;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --info: #38bdf8;
+      --radius: 12px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+    a { color: var(--info); text-decoration: none; }
+
+    /* Auth Screen */
+    .auth-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at top right, rgba(99,102,241,0.18), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(16,185,129,0.12), transparent 45%),
+                  var(--bg);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), #8b5cf6);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 20px; font-weight: 700; }
+    .brand p { font-size: 13px; color: var(--muted); }
+
+    /* Layout */
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 250px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      flex-shrink: 0;
+    }
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      flex: 1;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav-btn.active {
+      background: rgba(99, 102, 241, 0.16);
+      border-color: rgba(99, 102, 241, 0.4);
+      color: #fff;
+    }
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      font-size: 13px;
+    }
+    .admin-pill {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border-radius: 8px;
+    }
+    .admin-pill strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .admin-pill span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .main {
+      flex: 1;
+      padding: 26px 30px;
+      min-width: 0;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .topbar h2 { font-size: 24px; font-weight: 700; }
+    .topbar-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* Controls & Forms */
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .input, .select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--primary); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { filter: brightness(1.12); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-success { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    .btn-full { width: 100%; }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 800;
+      margin: 6px 0 4px;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .kpi-green { color: var(--success); }
+    .kpi-indigo { color: #a5b4fc; }
+    .kpi-amber { color: var(--warning); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Bar Chart */
+    .chart-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 160px;
+      padding-top: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      position: relative;
+      min-width: 14px;
+    }
+    .bar-fill {
+      width: 100%;
+      max-width: 28px;
+      border-radius: 6px 6px 0 0;
+      background: linear-gradient(180deg, var(--primary), #4338ca);
+      min-height: 3px;
+      transition: height 0.25s ease;
+    }
+    .bar-col:hover .bar-fill { background: linear-gradient(180deg, var(--success), #059669); }
+    .bar-label {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 6px;
+      writing-mode: horizontal-tb;
+      white-space: nowrap;
+    }
+    .bar-tip {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 4px);
+      background: #050814;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      white-space: nowrap;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .bar-col:hover .bar-tip { display: block; }
+
+    /* Filters & Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .toolbar .input { max-width: 280px; }
+    .toolbar .select { width: auto; min-width: 135px; }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: var(--surface-2);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-green { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .badge-red { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge-amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .badge-indigo { background: rgba(99, 102, 241, 0.2); color: #c7d2fe; }
+    .badge-slate { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .badge-sky { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .page-btns { display: flex; gap: 8px; align-items: center; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 16, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .modal-lg { max-width: 820px; }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h3 { font-size: 18px; font-weight: 700; }
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+    .check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .detail-kv {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kv-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kv-box small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .kv-box strong { font-size: 14px; word-break: break-all; }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    .error-box {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+    }
+    .toast {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
+      max-width: 360px;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+
+    @media (max-width: 820px) {
+      .app { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; }
+      .nav-list { flex-direction: row; flex-wrap: wrap; }
+      .nav-btn { width: auto; }
+      .main { padding: 18px; }
+      .row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login View -->
+  <div id="auth-view" class="auth-wrap hidden">
+    <div class="auth-card">
+      <div class="brand">
+        <div class="brand-icon">QR</div>
+        <div>
+          <h1>Quick QR Admin</h1>
+          <p>Sign in with an administrator account</p>
+        </div>
+      </div>
+      <div id="login-error" class="error-box hidden"></div>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input id="login-email" class="input" type="email" required placeholder="admin@quicktech.dev" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" class="input" type="password" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-full">Sign In to Admin Panel</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Admin App -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">QR</div>
+        <div>
+          <h1>Quick QR</h1>
+          <p>Admin Console</p>
+        </div>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-btn active" data-tab="overview">Overview &amp; Revenue</button>
+        <button class="nav-btn" data-tab="users">Users</button>
+        <button class="nav-btn" data-tab="entitlements">Entitlements &amp; Billing</button>
+        <button class="nav-btn" data-tab="records">QR Records</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="admin-pill">
+          <strong id="admin-name">Admin</strong>
+          <span id="admin-email"></span>
+        </div>
+        <button id="logout-btn" class="btn btn-full btn-sm">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Overview Tab -->
+      <section id="tab-overview">
+        <div class="topbar">
+          <div>
+            <h2>Dashboard &amp; Revenue</h2>
+            <div class="topbar-sub">Real-time users, subscriptions, lifetime unlocks, and revenue summary</div>
+          </div>
+          <button id="refresh-stats-btn" class="btn">Refresh Data</button>
+        </div>
+
+        <div id="kpi-grid" class="kpi-grid"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span>14-Day Revenue Trend</span>
+              <span class="muted" style="font-size:12px;" id="trend-subtitle"></span>
+            </div>
+            <div id="revenue-chart" class="chart-bars"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Revenue Breakdown</div>
+            <div id="breakdown-body"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">QR Records by Type</div>
+            <div id="qr-types-body" class="chips"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span>Configured Store Pricing</span>
+              <button class="btn btn-sm" onclick="openEditPricing()">Edit Pricing</button>
+            </div>
+            <div id="pricing-body"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Recent Entitlements / Purchases</span>
+            <button class="btn btn-sm" onclick="switchTab('entitlements')">View All</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Platform</th>
+                  <th>Product</th>
+                  <th>Kind</th>
+                  <th>Status</th>
+                  <th>Amount</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody id="recent-ents-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Users Tab -->
+      <section id="tab-users" class="hidden">
+        <div class="topbar">
+          <div>
+            <h2>Users Management</h2>
+            <div class="topbar-sub">Inspect profiles, premium plans, security lockouts, edit or delete users</div>
+          </div>
+          <button id="open-create-user-btn" class="btn btn-primary">+ Create User</button>
+        </div>
+
+        <div class="toolbar">
+          <input id="users-search" class="input" type="search" placeholder="Search email, name, or user ID..." />
+          <select id="users-active-filter" class="select">
+            <option value="all">Status: All</option>
+            <option value="true">Active Only</option>
+            <option value="false">Inactive Only</option>
+          </select>
+          <select id="users-role-filter" class="select">
+            <option value="all">Role: All</option>
+            <option value="admin">Admins</option>
+            <option value="user">Regular Users</option>
+          </select>
+          <select id="users-plan-filter" class="select">
+            <option value="all">Plan: All</option>
+            <option value="premium">Any Premium</option>
+            <option value="monthly">Monthly Pro</option>
+            <option value="lifetime">Lifetime Pro</option>
+            <option value="free">Free</option>
+            <option value="expired">Expired/Revoked</option>
+          </select>
+          <select id="users-locked-filter" class="select">
+            <option value="all">Lock: All</option>
+            <option value="true">Locked Only</option>
+          </select>
+          <select id="users-sort" class="select">
+            <option value="created_at:desc">Newest First</option>
+            <option value="created_at:asc">Oldest First</option>
+            <option value="spent:desc">Highest Revenue</option>
+            <option value="qr_count:desc">Most QR Records</option>
+            <option value="email:asc">Email A–Z</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Status &amp; Role</th>
+                <th>Premium Plan</th>
+                <th>QR Records</th>
+                <th>Sessions</th>
+                <th>Revenue</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+        <div id="users-pagination" class="pagination"></div>
+      </section>
+
+      <!-- Entitlements Tab -->
+      <section id="tab-entitlements" class="hidden">
+        <div class="topbar">
+          <div>
+            <h2>Entitlements &amp; Revenue</h2>
+            <div class="topbar-sub" id="ents-summary-sub">Manage subscriptions, lifetime purchases, refunds, and manual grants</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" onclick="openEditPricing()">Edit Pricing</button>
+            <button id="open-create-ent-btn" class="btn btn-primary">+ Grant Entitlement</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input id="ents-search" class="input" type="search" placeholder="Search user email, product, or purchase ref..." />
+          <select id="ents-status-filter" class="select">
+            <option value="all">Status: All</option>
+            <option value="active">Active</option>
+            <option value="expired">Expired</option>
+            <option value="revoked">Revoked</option>
+          </select>
+          <select id="ents-platform-filter" class="select">
+            <option value="all">Platform: All</option>
+            <option value="google">Google Play</option>
+            <option value="apple">App Store</option>
+            <option value="admin">Admin Grant</option>
+          </select>
+          <select id="ents-kind-filter" class="select">
+            <option value="all">Kind: All</option>
+            <option value="subscription">Subscription</option>
+            <option value="lifetime">Lifetime</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Platform</th>
+                <th>Product / Kind</th>
+                <th>Status</th>
+                <th>Amount</th>
+                <th>Expires</th>
+                <th>Purchase Ref</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ents-tbody"></tbody>
+          </table>
+        </div>
+        <div id="ents-pagination" class="pagination"></div>
+      </section>
+
+      <!-- QR Records Tab -->
+      <section id="tab-records" class="hidden">
+        <div class="topbar">
+          <div>
+            <h2>Synced QR Records</h2>
+            <div class="topbar-sub">Inspect or clean up cloud-synced scanned and generated QR items</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input id="records-search" class="input" type="search" placeholder="Search title, content, or user email..." />
+          <select id="records-bucket-filter" class="select">
+            <option value="all">Bucket: All</option>
+            <option value="scanned">Scanned</option>
+            <option value="generated">Generated</option>
+          </select>
+          <select id="records-type-filter" class="select">
+            <option value="all">Type: All</option>
+            <option value="url">URL</option>
+            <option value="wifi">WiFi</option>
+            <option value="text">Text</option>
+            <option value="contact">Contact</option>
+            <option value="barcode">Barcode</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="phone">Phone</option>
+            <option value="email">Email</option>
+            <option value="sms">SMS</option>
+            <option value="location">Location</option>
+            <option value="calendar">Calendar</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Bucket</th>
+                <th>Type</th>
+                <th>Title</th>
+                <th>Content</th>
+                <th>Source</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody"></tbody>
+          </table>
+        </div>
+        <div id="records-pagination" class="pagination"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-box" class="modal">
+      <div class="modal-head">
+        <h3 id="modal-title">Modal</h3>
+        <button id="modal-close-btn" class="btn btn-sm">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <script>
+    const API = "/api/v1";
+    const TOKEN_KEY = "quickqr_admin_tokens";
+    const state = {
+      tokens: null,
+      adminUser: null,
+      stats: null,
+      tab: "overview",
+      usersPage: 1,
+      entsPage: 1,
+      recordsPage: 1,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function money(cents, currency = "BDT") {
+      const amount = (Number(cents || 0) / 100);
+      const code = String(currency || "BDT").toUpperCase();
+      if (code === "BDT") {
+        return `৳${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+      try {
+        return new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(amount);
+      } catch {
+        return `${code} ${amount.toFixed(2)}`;
+      }
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    function fmtShortDate(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function toast(msg, kind = "info") {
+      const el = document.createElement("div");
+      el.className = `toast ${kind}`;
+      el.textContent = msg;
+      $("toast-wrap").appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function saveTokens(t) {
+      state.tokens = t;
+      if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t));
+      else sessionStorage.removeItem(TOKEN_KEY);
+    }
+
+    function loadTokens() {
+      try {
+        const raw = sessionStorage.getItem(TOKEN_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function refreshTokens() {
+      if (!state.tokens?.refresh_token) return false;
+      try {
+        const res = await fetch(`${API}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: state.tokens.refresh_token }),
+        });
+        if (!res.ok) return false;
+        const pair = await res.json();
+        saveTokens({ access_token: pair.access_token, refresh_token: pair.refresh_token });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function api(path, opts = {}, retry = true) {
+      const headers = { ...(opts.headers || {}) };
+      if (opts.body && !(opts.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+      }
+      if (state.tokens?.access_token) {
+        headers["Authorization"] = `Bearer ${state.tokens.access_token}`;
+      }
+      const res = await fetch(`${API}${path}`, { ...opts, headers });
+      if (res.status === 401 && retry && (await refreshTokens())) {
+        return api(path, opts, false);
+      }
+      if (!res.ok) {
+        let detail = `Request failed (${res.status})`;
+        try {
+          const data = await res.json();
+          if (typeof data.detail === "string") detail = data.detail;
+          else if (Array.isArray(data.detail)) detail = data.detail.map((x) => x.msg).join(", ");
+        } catch {}
+        if (res.status === 401) {
+          signOutLocal();
+        }
+        throw new Error(detail);
+      }
+      return res.json();
+    }
+
+    function signOutLocal() {
+      saveTokens(null);
+      state.adminUser = null;
+      $("app-view").classList.add("hidden");
+      $("auth-view").classList.remove("hidden");
+    }
+
+    async function boot() {
+      state.tokens = loadTokens();
+      if (!state.tokens?.access_token) {
+        signOutLocal();
+        return;
+      }
+      try {
+        const me = await api("/users/me");
+        if (!me.is_admin) {
+          throw new Error("This account does not have admin privileges.");
+        }
+        state.adminUser = me;
+        showApp();
+      } catch (err) {
+        signOutLocal();
+        if (err.message) {
+          $("login-error").textContent = err.message;
+          $("login-error").classList.remove("hidden");
+        }
+      }
+    }
+
+    function showApp() {
+      $("auth-view").classList.add("hidden");
+      $("app-view").classList.remove("hidden");
+      $("admin-name").textContent = state.adminUser.name || "Administrator";
+      $("admin-email").textContent = state.adminUser.email;
+      switchTab(state.tab);
+    }
+
+    $("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = $("login-error");
+      errBox.classList.add("hidden");
+      const btn = $("login-submit");
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API}/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: $("login-email").value.trim(),
+            password: $("login-password").value,
+            device: "Admin Web Panel",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Login failed");
+        if (!data.user?.is_admin) {
+          throw new Error("Access denied: this account is not an admin.");
+        }
+        saveTokens({ access_token: data.access_token, refresh_token: data.refresh_token });
+        state.adminUser = data.user;
+        $("login-password").value = "";
+        showApp();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("logout-btn").addEventListener("click", async () => {
+      try {
+        if (state.tokens?.refresh_token) {
+          await api("/auth/logout", {
+            method: "POST",
+            body: JSON.stringify({ refresh_token: state.tokens.refresh_token }),
+          });
+        }
+      } catch {}
+      signOutLocal();
+    });
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll(".nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      ["overview", "users", "entitlements", "records"].forEach((t) => {
+        $(`tab-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      if (tab === "overview") loadStats();
+      if (tab === "users") loadUsers();
+      if (tab === "entitlements") loadEntitlements();
+      if (tab === "records") loadRecords();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    /* ---------- Overview & Revenue ---------- */
+    async function loadStats() {
+      try {
+        const s = await api("/admin/stats");
+        state.stats = s;
+        renderStats(s);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    function renderStats(s) {
+      const conv = s.total_users ? ((s.active_premium_users / s.total_users) * 100).toFixed(1) : "0.0";
+      $("kpi-grid").innerHTML = `
+        <div class="card">
+          <div class="kpi-label">Total Net Revenue</div>
+          <div class="kpi-value kpi-green">${esc(money(s.total_revenue_cents, s.currency))}</div>
+          <div class="kpi-sub">Gross ${esc(money(s.gross_revenue_cents, s.currency))} · Revoked ${esc(money(s.revoked_revenue_cents, s.currency))}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Est. Monthly Recurring (MRR)</div>
+          <div class="kpi-value kpi-indigo">${esc(money(s.estimated_mrr_cents, s.currency))}</div>
+          <div class="kpi-sub">${s.active_subscriptions} active monthly sub(s) · 30d rev ${esc(money(s.recent_revenue_30d_cents, s.currency))}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Total Users</div>
+          <div class="kpi-value">${s.total_users}</div>
+          <div class="kpi-sub">${s.active_users} active · ${s.locked_users} locked · +${s.new_users_7d} (7d)</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Active Premium Users</div>
+          <div class="kpi-value kpi-amber">${s.active_premium_users}</div>
+          <div class="kpi-sub">${conv}% conversion · ${s.active_lifetime} lifetime · ${s.active_subscriptions} monthly</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Cloud QR Records</div>
+          <div class="kpi-value">${s.total_qr_records}</div>
+          <div class="kpi-sub">${s.scanned_records} scanned · ${s.generated_records} generated · ${s.favorite_records} fav</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Active Sessions</div>
+          <div class="kpi-value">${s.active_sessions}</div>
+          <div class="kpi-sub">${s.admin_users} admin(s) · ${s.inactive_users} disabled account(s)</div>
+        </div>
+      `;
+
+      // 14-day revenue chart
+      const maxRev = Math.max(1, ...s.daily_series.map((d) => d.revenue_cents));
+      const total14d = s.daily_series.reduce((acc, d) => acc + d.revenue_cents, 0);
+      $("trend-subtitle").textContent = `14d total: ${money(total14d, s.currency)}`;
+      $("revenue-chart").innerHTML = s.daily_series.map((d) => {
+        const pct = Math.max(2, Math.round((d.revenue_cents / maxRev) * 100));
+        const label = d.date.slice(5);
+        return `
+          <div class="bar-col">
+            <div class="bar-tip">${esc(d.date)}<br>${esc(money(d.revenue_cents, s.currency))} · ${d.new_users} user(s)</div>
+            <div class="bar-fill" style="height:${pct}%"></div>
+            <div class="bar-label">${esc(label)}</div>
+          </div>
+        `;
+      }).join("");
+
+      // Breakdown
+      const platHtml = s.revenue_by_platform.length
+        ? s.revenue_by_platform.map((p) => `
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+              <div>
+                <strong style="text-transform:capitalize;">${esc(p.platform)}</strong>
+                <span class="muted"> (${p.active_count} live / ${p.count} total)</span>
+              </div>
+              <strong>${esc(money(p.revenue_cents, s.currency))}</strong>
+            </div>`).join("")
+        : `<div class="muted">No entitlements recorded yet.</div>`;
+
+      const planHtml = `
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Monthly Subscriptions Revenue</span>
+          <strong>${esc(money(s.monthly_revenue_cents, s.currency))}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;">
+          <span>Lifetime Unlocks Revenue</span>
+          <strong>${esc(money(s.lifetime_revenue_cents, s.currency))}</strong>
+        </div>
+      `;
+      $("breakdown-body").innerHTML = platHtml + `<div style="margin-top:10px;">${planHtml}</div>`;
+
+      // QR Types
+      $("qr-types-body").innerHTML = s.qr_by_type.length
+        ? s.qr_by_type.map((t) => `<span class="chip"><strong>${esc(t.type)}</strong>: ${t.count}</span>`).join("")
+        : `<span class="muted">No synced QR records yet.</span>`;
+
+      // Pricing
+      $("pricing-body").innerHTML = `
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
+          <span>Monthly (<span class="mono">${esc(s.monthly_product_id)}</span>)</span>
+          <strong>${esc(money(s.monthly_price_cents, s.currency))}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0;">
+          <span>Lifetime (<span class="mono">${esc(s.lifetime_product_id)}</span>)</span>
+          <strong>${esc(money(s.lifetime_price_cents, s.currency))}</strong>
+        </div>
+      `;
+
+      // Recent entitlements
+      $("recent-ents-body").innerHTML = s.recent_entitlements.length
+        ? s.recent_entitlements.map((e) => `
+            <tr>
+              <td><div><strong>${esc(e.user_email)}</strong></div><div class="muted" style="font-size:12px;">${esc(e.user_name || "—")}</div></td>
+              <td><span class="badge badge-slate" style="text-transform:capitalize;">${esc(e.platform)}</span></td>
+              <td class="mono">${esc(e.product_id)}</td>
+              <td>${esc(e.kind)}</td>
+              <td>${statusBadge(e.status, e.is_live)}</td>
+              <td><strong>${esc(money(e.amount_cents, e.currency))}</strong></td>
+              <td class="muted">${esc(fmtDate(e.created_at))}</td>
+            </tr>`).join("")
+        : `<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No entitlements yet.</td></tr>`;
+    }
+
+    $("refresh-stats-btn").addEventListener("click", loadStats);
+
+    async function openEditPricing() {
+      try {
+        const p = await api("/admin/pricing");
+        openModal("Edit Plan Pricing", `
+          <form id="edit-pricing-form">
+            <div class="field">
+              <label>Default Currency (ISO code, e.g. BDT, USD)</label>
+              <input id="ep-currency" class="input" list="currency-presets" required maxlength="8" value="${esc(p.currency)}" />
+              <datalist id="currency-presets">
+                <option value="BDT">BDT (৳)</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="INR">INR (₹)</option>
+              </datalist>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Monthly Title</label>
+                <input id="ep-mtitle" class="input" required maxlength="80" value="${esc(p.monthly_title)}" />
+              </div>
+              <div class="field">
+                <label>Monthly Price (${esc(p.currency)})</label>
+                <input id="ep-mprice" class="input" type="number" step="0.01" min="0" required value="${(p.monthly_price_cents / 100).toFixed(2)}" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Lifetime Title</label>
+                <input id="ep-ltitle" class="input" required maxlength="80" value="${esc(p.lifetime_title)}" />
+              </div>
+              <div class="field">
+                <label>Lifetime Price (${esc(p.currency)})</label>
+                <input id="ep-lprice" class="input" type="number" step="0.01" min="0" required value="${(p.lifetime_price_cents / 100).toFixed(2)}" />
+              </div>
+            </div>
+            <div class="muted" style="font-size:12px;margin-bottom:6px;">
+              Updates <code>GET /api/v1/premium/plans</code> for mobile apps and future purchases immediately. Past entitlement amounts remain unchanged.
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Pricing</button>
+            </div>
+          </form>
+        `);
+        $("edit-pricing-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          try {
+            await api("/admin/pricing", {
+              method: "PATCH",
+              body: JSON.stringify({
+                currency: $("ep-currency").value.trim().toUpperCase(),
+                monthly_title: $("ep-mtitle").value.trim(),
+                monthly_price_cents: Math.round(parseFloat($("ep-mprice").value) * 100),
+                lifetime_title: $("ep-ltitle").value.trim(),
+                lifetime_price_cents: Math.round(parseFloat($("ep-lprice").value) * 100),
+              }),
+            });
+            toast("Pricing updated", "success");
+            closeModal();
+            await loadStats();
+            if (state.tab === "entitlements") loadEntitlements();
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        });
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    function statusBadge(status, isLive) {
+      if (status === "active" && isLive) return `<span class="badge badge-green">active</span>`;
+      if (status === "revoked") return `<span class="badge badge-red">revoked</span>`;
+      return `<span class="badge badge-amber">expired</span>`;
+    }
+
+    /* ---------- Users ---------- */
+    let userSearchTimer = null;
+    ["users-active-filter", "users-role-filter", "users-plan-filter", "users-locked-filter", "users-sort"].forEach((id) => {
+      $(id).addEventListener("change", () => { state.usersPage = 1; loadUsers(); });
+    });
+    $("users-search").addEventListener("input", () => {
+      clearTimeout(userSearchTimer);
+      userSearchTimer = setTimeout(() => { state.usersPage = 1; loadUsers(); }, 250);
+    });
+
+    async function loadUsers() {
+      const [sort_by, sort_dir] = $("users-sort").value.split(":");
+      const roleVal = $("users-role-filter").value;
+      const is_admin = roleVal === "admin" ? "true" : roleVal === "user" ? "false" : "all";
+      const params = new URLSearchParams({
+        q: $("users-search").value.trim(),
+        is_active: $("users-active-filter").value,
+        is_admin,
+        premium: $("users-plan-filter").value,
+        locked: $("users-locked-filter").value,
+        sort_by,
+        sort_dir,
+        page: String(state.usersPage),
+        page_size: "15",
+      });
+      try {
+        const data = await api(`/admin/users?${params}`);
+        renderUsers(data);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    function renderUsers(data) {
+      const currency = state.stats?.currency || "BDT";
+      $("users-tbody").innerHTML = data.items.length
+        ? data.items.map((u) => {
+            const roleBadges = [
+              u.is_active ? `<span class="badge badge-green">active</span>` : `<span class="badge badge-red">disabled</span>`,
+              u.is_admin ? `<span class="badge badge-indigo">admin</span>` : "",
+              u.is_locked ? `<span class="badge badge-amber">locked</span>` : "",
+            ].filter(Boolean).join(" ");
+
+            const planBadge = u.is_premium
+              ? `<span class="badge badge-sky">${esc(u.premium_plan)} (${esc(u.premium_platform)})</span>`
+              : `<span class="badge badge-slate">free</span>`;
+
+            return `
+              <tr>
+                <td>
+                  <div><strong>${esc(u.email)}</strong></div>
+                  <div class="muted" style="font-size:12px;">${esc(u.name || "No name")} · <span class="mono">${esc(u.id.slice(0, 8))}</span></div>
+                </td>
+                <td>${roleBadges}</td>
+                <td>
+                  ${planBadge}
+                  ${u.premium_expires_at ? `<div class="muted" style="font-size:11px;">Exp: ${esc(fmtShortDate(u.premium_expires_at))}</div>` : ""}
+                </td>
+                <td>${u.qr_count}</td>
+                <td>${u.active_sessions}</td>
+                <td><strong>${esc(money(u.total_spent_cents, currency))}</strong></td>
+                <td class="muted">${esc(fmtShortDate(u.created_at))}</td>
+                <td>
+                  <div class="actions">
+                    <button class="btn btn-sm" onclick="openUserDetail('${esc(u.id)}')">View</button>
+                    <button class="btn btn-sm" onclick="openEditUser('${esc(u.id)}')">Edit</button>
+                    <button class="btn btn-sm btn-danger" onclick="confirmDeleteUser('${esc(u.id)}', '${esc(u.email)}')">Delete</button>
+                  </div>
+                </td>
+              </tr>`;
+          }).join("")
+        : `<tr><td colspan="8" class="muted" style="text-align:center;padding:24px;">No users match the current filters.</td></tr>`;
+
+      renderPagination("users-pagination", data, (p) => { state.usersPage = p; loadUsers(); });
+    }
+
+    function renderPagination(elId, data, onPage) {
+      const el = $(elId);
+      el.innerHTML = `
+        <span>Showing page ${data.page} of ${data.total_pages} (${data.total} total)</span>
+        <div class="page-btns">
+          <button class="btn btn-sm" ${data.page <= 1 ? "disabled" : ""} id="${elId}-prev">Prev</button>
+          <button class="btn btn-sm" ${data.page >= data.total_pages ? "disabled" : ""} id="${elId}-next">Next</button>
+        </div>
+      `;
+      $(`${elId}-prev`)?.addEventListener("click", () => onPage(data.page - 1));
+      $(`${elId}-next`)?.addEventListener("click", () => onPage(data.page + 1));
+    }
+
+    /* ---------- Modals ---------- */
+    function openModal(title, html, large = false) {
+      $("modal-title").textContent = title;
+      $("modal-body").innerHTML = html;
+      $("modal-box").classList.toggle("modal-lg", large);
+      $("modal-backdrop").classList.remove("hidden");
+    }
+    function closeModal() {
+      $("modal-backdrop").classList.add("hidden");
+      $("modal-body").innerHTML = "";
+    }
+    $("modal-close-btn").addEventListener("click", closeModal);
+    $("modal-backdrop").addEventListener("click", (e) => {
+      if (e.target === $("modal-backdrop")) closeModal();
+    });
+
+    /* ---------- User Create / View / Edit / Delete ---------- */
+    $("open-create-user-btn").addEventListener("click", () => {
+      openModal("Create New User", `
+        <form id="create-user-form">
+          <div class="field"><label>Email</label><input id="cu-email" class="input" type="email" required /></div>
+          <div class="field"><label>Name</label><input id="cu-name" class="input" type="text" maxlength="120" /></div>
+          <div class="field"><label>Password (min 8 chars, letters &amp; digits)</label><input id="cu-pw" class="input" type="password" required /></div>
+          <div class="check-row"><input id="cu-active" type="checkbox" checked /><label for="cu-active">Account Active</label></div>
+          <div class="check-row"><input id="cu-admin" type="checkbox" /><label for="cu-admin">Grant Admin Privileges</label></div>
+          <div class="modal-foot">
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create User</button>
+          </div>
+        </form>
+      `);
+      $("create-user-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await api("/admin/users", {
+            method: "POST",
+            body: JSON.stringify({
+              email: $("cu-email").value.trim(),
+              name: $("cu-name").value.trim(),
+              password: $("cu-pw").value,
+              is_active: $("cu-active").checked,
+              is_admin: $("cu-admin").checked,
+            }),
+          });
+          toast("User created", "success");
+          closeModal();
+          loadUsers();
+          if (state.stats) loadStats();
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    });
+
+    async function openUserDetail(userId) {
+      try {
+        const d = await api(`/admin/users/${userId}`);
+        const u = d.user;
+        const currency = state.stats?.currency || "BDT";
+        const entsHtml = d.entitlements.length
+          ? d.entitlements.map((e) => `
+              <tr>
+                <td>${esc(e.platform)}</td>
+                <td class="mono">${esc(e.product_id)}</td>
+                <td>${statusBadge(e.status, e.is_live)}</td>
+                <td>${esc(money(e.amount_cents, e.currency))}</td>
+                <td>${esc(fmtShortDate(e.expires_at))}</td>
+                <td class="actions">
+                  <button class="btn btn-sm" onclick="openEditEntitlement('${esc(e.id)}')">Edit</button>
+                  <button class="btn btn-sm btn-danger" onclick="deleteEntitlement('${esc(e.id)}', '${esc(u.id)}')">Delete</button>
+                </td>
+              </tr>`).join("")
+          : `<tr><td colspan="6" class="muted">No entitlements</td></tr>`;
+
+        const sessHtml = d.sessions.length
+          ? d.sessions.map((s) => `
+              <tr>
+                <td>${esc(s.device || "Unknown device")}</td>
+                <td>${s.is_active ? `<span class="badge badge-green">active</span>` : `<span class="badge badge-slate">ended</span>`}</td>
+                <td>${esc(fmtDate(s.created_at))}</td>
+                <td>${esc(fmtDate(s.expires_at))}</td>
+              </tr>`).join("")
+          : `<tr><td colspan="4" class="muted">No sessions</td></tr>`;
+
+        const recHtml = d.recent_records.length
+          ? d.recent_records.map((r) => `
+              <tr>
+                <td><span class="badge badge-slate">${esc(r.bucket)}</span></td>
+                <td>${esc(r.type)}</td>
+                <td>${esc(r.title || "—")}</td>
+                <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.content)}</td>
+              </tr>`).join("")
+          : `<tr><td colspan="4" class="muted">No synced QR records</td></tr>`;
+
+        openModal(`User Details — ${u.email}`, `
+          <div class="detail-kv">
+            <div class="kv-box"><small>User ID</small><strong class="mono">${esc(u.id)}</strong></div>
+            <div class="kv-box"><small>Name</small><strong>${esc(u.name || "—")}</strong></div>
+            <div class="kv-box"><small>Plan</small><strong>${u.is_premium ? esc(u.premium_plan + " (" + u.premium_platform + ")") : "Free"}</strong></div>
+            <div class="kv-box"><small>Total Spent</small><strong>${esc(money(u.total_spent_cents, currency))}</strong></div>
+            <div class="kv-box"><small>QR Stats</small><strong>${d.scanned_count} scanned / ${d.generated_count} gen (${d.favorite_count} fav)</strong></div>
+            <div class="kv-box"><small>Security</small><strong>Failed: ${u.failed_logins} · TV: ${d.token_version}${u.is_locked ? " · LOCKED" : ""}</strong></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button class="btn btn-sm btn-primary" onclick="openEditUser('${esc(u.id)}')">Edit User</button>
+            <button class="btn btn-sm btn-success" onclick="openGrantEntitlement('${esc(u.id)}')">+ Grant Entitlement</button>
+            <button class="btn btn-sm" onclick="revokeSessions('${esc(u.id)}')">Revoke All Sessions</button>
+            <button class="btn btn-sm btn-danger" onclick="confirmDeleteUser('${esc(u.id)}', '${esc(u.email)}')">Delete User</button>
+          </div>
+
+          <h4 style="margin:12px 0 8px;">Entitlements (${d.entitlements.length})</h4>
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table><thead><tr><th>Platform</th><th>Product</th><th>Status</th><th>Amount</th><th>Expires</th><th>Actions</th></tr></thead>
+            <tbody>${entsHtml}</tbody></table>
+          </div>
+
+          <h4 style="margin:12px 0 8px;">Synced Preferences</h4>
+          <pre class="kv-box mono" style="margin-bottom:16px;overflow:auto;">${esc(JSON.stringify(d.settings, null, 2))}</pre>
+
+          <h4 style="margin:12px 0 8px;">Recent Sessions (${d.sessions.length})</h4>
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table><thead><tr><th>Device</th><th>State</th><th>Created</th><th>Expires</th></tr></thead>
+            <tbody>${sessHtml}</tbody></table>
+          </div>
+
+          <h4 style="margin:12px 0 8px;">Recent QR Records (${d.recent_records.length})</h4>
+          <div class="table-wrap">
+            <table><thead><tr><th>Bucket</th><th>Type</th><th>Title</th><th>Content</th></tr></thead>
+            <tbody>${recHtml}</tbody></table>
+          </div>
+        `, true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    async function openEditUser(userId) {
+      try {
+        const d = await api(`/admin/users/${userId}`);
+        const u = d.user;
+        openModal(`Edit User — ${u.email}`, `
+          <form id="edit-user-form">
+            <div class="field"><label>Email</label><input id="eu-email" class="input" type="email" required value="${esc(u.email)}" /></div>
+            <div class="field"><label>Name</label><input id="eu-name" class="input" type="text" maxlength="120" value="${esc(u.name)}" /></div>
+            <div class="field"><label>Reset Password (leave blank to keep current)</label><input id="eu-pw" class="input" type="password" placeholder="Optional new password..." /></div>
+            <div class="check-row"><input id="eu-active" type="checkbox" ${u.is_active ? "checked" : ""} /><label for="eu-active">Account Active</label></div>
+            <div class="check-row"><input id="eu-admin" type="checkbox" ${u.is_admin ? "checked" : ""} /><label for="eu-admin">Admin Privileges</label></div>
+            ${u.is_locked || u.failed_logins > 0 ? `<div class="check-row"><input id="eu-unlock" type="checkbox" checked /><label for="eu-unlock">Unlock account &amp; reset failed login counter (${u.failed_logins})</label></div>` : `<input id="eu-unlock" type="checkbox" class="hidden" />`}
+            <div class="check-row"><input id="eu-logout" type="checkbox" /><label for="eu-logout">Force sign-out on all devices</label></div>
+            <div class="modal-foot">
+              <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+          </form>
+        `);
+        $("edit-user-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const payload = {
+            email: $("eu-email").value.trim(),
+            name: $("eu-name").value.trim(),
+            is_active: $("eu-active").checked,
+            is_admin: $("eu-admin").checked,
+            unlock: $("eu-unlock").checked,
+            force_logout_all: $("eu-logout").checked,
+          };
+          const pw = $("eu-pw").value;
+          if (pw) payload.new_password = pw;
+          try {
+            await api(`/admin/users/${userId}`, { method: "PATCH", body: JSON.stringify(payload) });
+            toast("User updated", "success");
+            closeModal();
+            loadUsers();
+            if (state.stats) loadStats();
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        });
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    function confirmDeleteUser(userId, email) {
+      openModal("Delete User", `
+        <p style="margin-bottom:12px;">Are you sure you want to permanently delete <strong>${esc(email)}</strong>?</p>
+        <div class="error-box">This will permanently remove the user, all their synced QR records, refresh tokens, and entitlement records. This action cannot be undone.</div>
+        <div class="modal-foot">
+          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          <button id="confirm-del-user-btn" type="button" class="btn btn-danger-solid">Delete User</button>
+        </div>
+      `);
+      $("confirm-del-user-btn").addEventListener("click", async () => {
+        try {
+          await api(`/admin/users/${userId}`, { method: "DELETE" });
+          toast("User deleted", "success");
+          closeModal();
+          loadUsers();
+          if (state.stats) loadStats();
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    }
+
+    async function revokeSessions(userId) {
+      try {
+        const res = await api(`/admin/users/${userId}/revoke-sessions`, { method: "POST" });
+        toast(res.message, "success");
+        openUserDetail(userId);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    /* ---------- Entitlements ---------- */
+    let entSearchTimer = null;
+    ["ents-status-filter", "ents-platform-filter", "ents-kind-filter"].forEach((id) => {
+      $(id).addEventListener("change", () => { state.entsPage = 1; loadEntitlements(); });
+    });
+    $("ents-search").addEventListener("input", () => {
+      clearTimeout(entSearchTimer);
+      entSearchTimer = setTimeout(() => { state.entsPage = 1; loadEntitlements(); }, 250);
+    });
+
+    async function loadEntitlements() {
+      const params = new URLSearchParams({
+        q: $("ents-search").value.trim(),
+        status: $("ents-status-filter").value,
+        platform: $("ents-platform-filter").value,
+        kind: $("ents-kind-filter").value,
+        page: String(state.entsPage),
+        page_size: "15",
+      });
+      try {
+        const data = await api(`/admin/entitlements?${params}`);
+        renderEntitlements(data);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    function renderEntitlements(data) {
+      const currency = state.stats?.currency || "BDT";
+      $("ents-summary-sub").textContent =
+        `${data.total} entitlement(s) matching filter · Net filtered revenue: ${money(data.filtered_revenue_cents, currency)}`;
+      $("ents-tbody").innerHTML = data.items.length
+        ? data.items.map((e) => `
+            <tr>
+              <td>
+                <div><strong>${esc(e.user_email)}</strong></div>
+                <div class="muted" style="font-size:12px;">${esc(e.user_name || "—")}</div>
+              </td>
+              <td><span class="badge badge-slate" style="text-transform:capitalize;">${esc(e.platform)}</span></td>
+              <td>
+                <div class="mono">${esc(e.product_id)}</div>
+                <div class="muted" style="font-size:12px;">${esc(e.kind)}</div>
+              </td>
+              <td>${statusBadge(e.status, e.is_live)}</td>
+              <td><strong>${esc(money(e.amount_cents, e.currency))}</strong></td>
+              <td class="muted">${e.expires_at ? esc(fmtShortDate(e.expires_at)) : "Never"}</td>
+              <td class="mono" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(e.purchase_ref)}">${esc(e.purchase_ref)}</td>
+              <td>
+                <div class="actions">
+                  <button class="btn btn-sm" onclick="openEditEntitlement('${esc(e.id)}')">Edit</button>
+                  <button class="btn btn-sm btn-danger" onclick="deleteEntitlement('${esc(e.id)}')">Delete</button>
+                </div>
+              </td>
+            </tr>`).join("")
+        : `<tr><td colspan="8" class="muted" style="text-align:center;padding:24px;">No entitlements found.</td></tr>`;
+
+      renderPagination("ents-pagination", data, (p) => { state.entsPage = p; loadEntitlements(); });
+    }
+
+    $("open-create-ent-btn").addEventListener("click", () => openGrantEntitlement(""));
+
+    function openGrantEntitlement(prefillUserId = "") {
+      const currency = state.stats?.currency || "BDT";
+      const monthlyId = state.stats?.monthly_product_id || "quick_qr_pro_monthly";
+      const lifetimeId = state.stats?.lifetime_product_id || "quick_qr_pro_lifetime";
+      const monthlyAmt = ((state.stats?.monthly_price_cents ?? 19900) / 100).toFixed(2);
+      const lifetimeAmt = ((state.stats?.lifetime_price_cents ?? 99900) / 100).toFixed(2);
+
+      openModal("Grant Entitlement", `
+        <form id="grant-ent-form">
+          <div class="field"><label>User ID</label><input id="ge-uid" class="input mono" required value="${esc(prefillUserId)}" placeholder="Paste user UUID..." /></div>
+          <div class="row-2">
+            <div class="field">
+              <label>Platform</label>
+              <select id="ge-plat" class="select">
+                <option value="admin">admin (manual grant)</option>
+                <option value="google">google</option>
+                <option value="apple">apple</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Kind</label>
+              <select id="ge-kind" class="select">
+                <option value="lifetime">lifetime</option>
+                <option value="subscription">subscription</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Product ID</label>
+              <input id="ge-prod" class="input mono" required value="${esc(lifetimeId)}" />
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="ge-status" class="select">
+                <option value="active">active</option>
+                <option value="expired">expired</option>
+                <option value="revoked">revoked</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field"><label>Amount (${esc(currency)}, 0 for free comp)</label><input id="ge-amount" class="input" type="number" step="0.01" min="0" value="${esc(lifetimeAmt)}" /></div>
+            <div class="field"><label>Expires At (optional)</label><input id="ge-exp" class="input" type="datetime-local" /></div>
+          </div>
+          <div class="field"><label>Purchase Ref (optional, auto-generated if empty)</label><input id="ge-ref" class="input mono" placeholder="admin-..." /></div>
+          <div class="modal-foot">
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Grant Entitlement</button>
+          </div>
+        </form>
+      `);
+
+      $("ge-kind").addEventListener("change", () => {
+        const k = $("ge-kind").value;
+        $("ge-prod").value = k === "subscription" ? monthlyId : lifetimeId;
+        $("ge-amount").value = k === "subscription" ? monthlyAmt : lifetimeAmt;
+      });
+
+      $("grant-ent-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const amtStr = $("ge-amount").value;
+        const expVal = $("ge-exp").value;
+        try {
+          await api("/admin/entitlements", {
+            method: "POST",
+            body: JSON.stringify({
+              user_id: $("ge-uid").value.trim(),
+              platform: $("ge-plat").value,
+              kind: $("ge-kind").value,
+              product_id: $("ge-prod").value.trim(),
+              status: $("ge-status").value,
+              amount_cents: amtStr === "" ? null : Math.round(parseFloat(amtStr) * 100),
+              currency,
+              expires_at: expVal ? new Date(expVal).toISOString() : null,
+              purchase_ref: $("ge-ref").value.trim() || null,
+            }),
+          });
+          toast("Entitlement granted", "success");
+          closeModal();
+          if (state.tab === "entitlements") loadEntitlements();
+          if (prefillUserId && state.tab === "users") loadUsers();
+          if (state.stats) loadStats();
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    }
+
+    function toLocalInputValue(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    async function openEditEntitlement(entId) {
+      try {
+        const ent = await api(`/admin/entitlements/${entId}`);
+        const expLocal = toLocalInputValue(ent.expires_at);
+
+        openModal(`Edit Entitlement — ${ent.user_email}`, `
+          <form id="edit-ent-form">
+            <div class="row-2">
+              <div class="field">
+                <label>Platform</label>
+                <select id="ee-plat" class="select">
+                  <option value="google" ${ent.platform === "google" ? "selected" : ""}>google</option>
+                  <option value="apple" ${ent.platform === "apple" ? "selected" : ""}>apple</option>
+                  <option value="admin" ${ent.platform === "admin" ? "selected" : ""}>admin</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Kind</label>
+                <select id="ee-kind" class="select">
+                  <option value="subscription" ${ent.kind === "subscription" ? "selected" : ""}>subscription</option>
+                  <option value="lifetime" ${ent.kind === "lifetime" ? "selected" : ""}>lifetime</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field"><label>Product ID</label><input id="ee-prod" class="input mono" value="${esc(ent.product_id)}" required /></div>
+              <div class="field">
+                <label>Status</label>
+                <select id="ee-status" class="select">
+                  <option value="active" ${ent.status === "active" ? "selected" : ""}>active</option>
+                  <option value="expired" ${ent.status === "expired" ? "selected" : ""}>expired</option>
+                  <option value="revoked" ${ent.status === "revoked" ? "selected" : ""}>revoked</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field"><label>Amount (${esc(ent.currency)})</label><input id="ee-amount" class="input" type="number" step="0.01" min="0" value="${(ent.amount_cents / 100).toFixed(2)}" /></div>
+              <div class="field"><label>Expires At</label><input id="ee-exp" class="input" type="datetime-local" value="${esc(expLocal)}" /></div>
+            </div>
+            <div class="check-row"><input id="ee-clear-exp" type="checkbox" /><label for="ee-clear-exp">Clear expiry date (never expires)</label></div>
+            <div class="modal-foot">
+              <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Entitlement</button>
+            </div>
+          </form>
+        `);
+        $("edit-ent-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const expVal = $("ee-exp").value;
+          const amtVal = $("ee-amount").value;
+          try {
+            await api(`/admin/entitlements/${entId}`, {
+              method: "PATCH",
+              body: JSON.stringify({
+                platform: $("ee-plat").value,
+                kind: $("ee-kind").value,
+                product_id: $("ee-prod").value.trim(),
+                status: $("ee-status").value,
+                amount_cents: amtVal === "" ? null : Math.round(parseFloat(amtVal) * 100),
+                clear_expires_at: $("ee-clear-exp").checked,
+                expires_at: !$("ee-clear-exp").checked && expVal ? new Date(expVal).toISOString() : null,
+              }),
+            });
+            toast("Entitlement updated", "success");
+            closeModal();
+            if (state.tab === "entitlements") loadEntitlements();
+            if (state.tab === "users") loadUsers();
+            if (state.stats) loadStats();
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        });
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    async function deleteEntitlement(entId, reopenUserId = null) {
+      if (!confirm("Delete this entitlement record?")) return;
+      try {
+        await api(`/admin/entitlements/${entId}`, { method: "DELETE" });
+        toast("Entitlement deleted", "success");
+        if (reopenUserId) openUserDetail(reopenUserId);
+        if (state.tab === "entitlements") loadEntitlements();
+        if (state.tab === "users") loadUsers();
+        if (state.stats) loadStats();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    /* ---------- QR Records ---------- */
+    let recSearchTimer = null;
+    ["records-bucket-filter", "records-type-filter"].forEach((id) => {
+      $(id).addEventListener("change", () => { state.recordsPage = 1; loadRecords(); });
+    });
+    $("records-search").addEventListener("input", () => {
+      clearTimeout(recSearchTimer);
+      recSearchTimer = setTimeout(() => { state.recordsPage = 1; loadRecords(); }, 250);
+    });
+
+    async function loadRecords() {
+      const params = new URLSearchParams({
+        q: $("records-search").value.trim(),
+        bucket: $("records-bucket-filter").value,
+        type: $("records-type-filter").value,
+        page: String(state.recordsPage),
+        page_size: "25",
+      });
+      try {
+        const data = await api(`/admin/records?${params}`);
+        renderRecords(data);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    function renderRecords(data) {
+      $("records-tbody").innerHTML = data.items.length
+        ? data.items.map((r) => `
+            <tr>
+              <td>${esc(r.user_email)}</td>
+              <td><span class="badge ${r.bucket === "scanned" ? "badge-sky" : "badge-indigo"}">${esc(r.bucket)}</span></td>
+              <td>${esc(r.type)}</td>
+              <td>${esc(r.title || "—")} ${r.is_favorite ? "★" : ""}</td>
+              <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.content)}">${esc(r.content)}</td>
+              <td class="muted">${esc(r.source)}</td>
+              <td class="muted">${esc(fmtShortDate(r.created_at))}</td>
+              <td>
+                <button class="btn btn-sm btn-danger" onclick="deleteQrRecord('${esc(r.user_id)}', '${esc(r.id)}')">Delete</button>
+              </td>
+            </tr>`).join("")
+        : `<tr><td colspan="8" class="muted" style="text-align:center;padding:24px;">No QR records found.</td></tr>`;
+
+      renderPagination("records-pagination", data, (p) => { state.recordsPage = p; loadRecords(); });
+    }
+
+    async function deleteQrRecord(userId, recordId) {
+      if (!confirm("Delete this QR record?")) return;
+      try {
+        await api(`/admin/records/${encodeURIComponent(userId)}/${encodeURIComponent(recordId)}`, { method: "DELETE" });
+        toast("QR record deleted", "success");
+        loadRecords();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
